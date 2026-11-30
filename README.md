@@ -20,7 +20,7 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
 <p align="center">
   <a href="https://youtu.be/LVmSNv-wg_0"><img alt="Demo video on YouTube" src="https://img.shields.io/badge/demo%20video-YouTube-FF0000?logo=youtube&logoColor=white"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
-  <img alt="103 tests, plus 3 end-to-end" src="https://img.shields.io/badge/tests-103%20%2B%203%20end--to--end-2f9e44">
+  <img alt="104 tests, plus 3 end-to-end" src="https://img.shields.io/badge/tests-104%20%2B%203%20end--to--end-2f9e44">
   <a href="docs/EVALUATION.md"><img alt="Evaluation: 24 of 24 correct, 0 wrong actions" src="https://img.shields.io/badge/evaluation-24%2F24%20correct%2C%200%20wrong%20actions-1f6b4a"></a>
   <a href="docs/MODEL_EVALUATION.md"><img alt="Model evaluation with DeepEval" src="https://img.shields.io/badge/model%20evaluation-DeepEval-7048e8"></a>
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-f08c00"></a>
@@ -39,6 +39,7 @@ Automation track, problem statement **B3: The AI on-call engineer**.
 - [Architecture](#architecture)
 - [How it stays safe](#how-it-stays-safe)
 - [Quickstart](#quickstart)
+- [Run it online](#run-it-online)
 - [The dashboard](#the-dashboard)
 - [Tests and evaluation](#tests-and-evaluation)
 - [Project layout](#project-layout)
@@ -68,7 +69,7 @@ from that recording, because the machine used for capture has no graphics card.
 | **Role of the AI model** | Optional. Writes the incident narrative and suggests a patch. It cannot create a fact or trigger an action |
 | **Guard on the model** | Only sentences that cite real evidence with matching numbers survive; a patch is screened and replayed in a sandbox, never deployed |
 | **Measured** | 24 of 24 correct responses over 8 fault scenarios, 0 wrong actions; 350 of 350 planted fabrications dropped; model narratives scored with DeepEval |
-| **Self-checks** | 103 fast tests, 3 end-to-end tests against real processes, a threat model with a test behind each control |
+| **Self-checks** | 104 fast tests, 3 end-to-end tests against real processes, a threat model with a test behind each control |
 | **Stack** | Python 3.11+, FastAPI, SQLite; three.js dashboard; the demo shop is standard-library Python |
 | **Needs to run** | Python only. No account, API key or container |
 
@@ -179,7 +180,7 @@ says what a correct response is. Watch the street react, then read the incident 
 their routes exist only in the demo; `lamplighter run` does not have them.
 
 ```bash
-pytest                 # 103 fast tests (104 with the evals extra installed)
+pytest                 # 104 fast tests (105 with the evals extra installed)
 pytest --e2e           # plus 3 end-to-end tests against real processes (about 3 minutes)
 python -m eval.run_eval --runs 3   # the evaluation above (about 25 minutes)
 python -m eval.model_eval          # the guard benchmark: offline, no key, a few seconds
@@ -202,6 +203,21 @@ To run it as a service against your own telemetry and control plane, see `.env.e
 ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#adapting-it-to-a-real-system)); the demo shop is the only
 system it has been run against.
 
+## Run it online
+
+The same demo runs as one small web service, so it can be hosted for people to try without installing anything.
+`render.yaml` is a Render blueprint for it:
+
+1. On [Render](https://render.com), choose **New > Blueprint** and pick this repository.
+2. Accept the defaults and deploy. No keys or database are needed.
+3. Open the service URL, wait for the lamps to light, and use the "Break something" panel.
+
+Hosted mode (`python -m demo.run_demo --host 0.0.0.0 --hosted`) differs from the local demo in four ways: it puts
+the shop back 45 seconds after each incident, sends 10 requests a second instead of 20, allows 30 automatic
+fixes an hour instead of 6, and caps its log files and memory so it can run for days. Everyone who opens the link
+shares one shop, so two visitors will see each other's incidents. On Render's free plan the service sleeps when
+idle and takes about a minute to wake; on the smallest instance a fix takes about 40 seconds instead of 20.
+
 ## The dashboard
 
 ![The dashboard after a fix: every lamp lit, "Fixed and proven in 20 seconds"](docs/dashboard.jpg)
@@ -223,7 +239,7 @@ diagnosis, the proof, an activity log, the line that broke and, when a model is 
 
 | What | Command | Result |
 |---|---|---|
-| Unit and security tests | `pytest` | 103 pass |
+| Unit and security tests | `pytest` | 104 pass |
 | End-to-end, real processes | `pytest --e2e` | 3 pass |
 | Fault scenarios with ground truth | `python -m eval.run_eval --runs 3` | 24 of 24 correct, 0 wrong actions ([docs/EVALUATION.md](docs/EVALUATION.md)) |
 | Guard on model output | `python -m eval.model_eval` | 350 of 350 fabrications dropped, 69 of 69 faithful sentences kept ([docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md)) |
@@ -235,6 +251,7 @@ diagnosis, the proof, an activity log, the line that broke and, when a model is 
 src/lamplighter/   the system (see docs/ARCHITECTURE.md for a module table)
 demo/shop/         the watched system: three services, a control plane, a traffic generator, three releases
 demo/run_demo.py   the demo runner
+render.yaml        one-click hosting of the live demo on Render
 eval/              fault scenarios with ground truth, the lab, both evaluation runners, fixtures and raw results
 ui/                dashboard source (three.js scene and HUD); builds the committed bundle
 tests/             unit, security and end-to-end tests

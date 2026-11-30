@@ -113,6 +113,7 @@ class Settings:
     llm_base_url: str = ""
     llm_api_version: str = "2026-10-21"  # value of the anthropic-version header
     llm_patch: bool = False              # let the model propose a code patch (sandbox-verified)
+    telemetry_retention_s: float = 7200.0  # how much telemetry the JSONL adapter keeps in memory
     notify_url: str = ""
     timing: Timing = field(default_factory=Timing)
 

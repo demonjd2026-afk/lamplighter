@@ -76,6 +76,37 @@ def demo_hooks(lab: Lab) -> dict:
     return hooks
 
 
+RESET_AFTER_S = 45          # hosted: put the shop back this long after an incident closes
+LOG_CAP_BYTES = 32 * 1024 * 1024
+
+
+def due_for_reset(incidents: list[dict], now: float, done: set[str], after_s: float = RESET_AFTER_S) -> str | None:
+    """The id of a closed incident whose shop has not been put back yet, once it has been closed long enough.
+    Nothing is due while any incident is open: a reset would change the evidence under it."""
+    if not incidents or any(i["closed_at"] is None for i in incidents):
+        return None
+    newest = max(incidents, key=lambda i: i["closed_at"])
+    return newest["id"] if newest["id"] not in done and now - newest["closed_at"] >= after_s else None
+
+
+def keep_house(lab: Lab, hooks: dict, stop: threading.Event) -> None:
+    """Hosted mode runs unattended for days: reset the shop after each incident and cap the log files."""
+    done: set[str] = set()
+    while not stop.wait(2.0):
+        try:
+            incidents = lab.runtime.store.list_incidents(limit=20)
+            due = due_for_reset(incidents, time.time(), done)
+            if due is not None:
+                done.add(due)
+                hooks["reset"]["run"]()
+            if not any(i["closed_at"] is None for i in incidents):
+                for log in (lab.data_dir / "logs").glob("*.jsonl"):
+                    if log.name != "changes.jsonl" and log.stat().st_size > LOG_CAP_BYTES:
+                        os.truncate(log, 0)       # writers append and the reader restarts from the top
+        except Exception:  # noqa: BLE001 - housekeeping must never take the demo down
+            continue
+
+
 def model_from_env() -> LLMClient | None:
     provider = os.environ.get("LAMPLIGHTER_LLM_PROVIDER", "").lower()
     if not provider:
@@ -96,7 +127,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", choices=sorted(BY_NAME), action="append", help="run this scenario (repeatable)")
     parser.add_argument("--tour", action="store_true", help="run the three-scenario tour instead of waiting for clicks")
     parser.add_argument("--mode", choices=["auto", "propose", "observe"], default="auto")
-    parser.add_argument("--port", type=int, default=8088)
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8088")))
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 when hosted)")
+    parser.add_argument("--hosted", action="store_true",
+                        help="run unattended for visitors: reset the shop after each incident, cap logs and memory")
     parser.add_argument("--patch", action="store_true", help="let the model propose a patch (verified in a sandbox)")
     parser.add_argument("--hold", action="store_true", help="keep running after the scenarios finish")
     parser.add_argument("--keep", action="store_true", help="keep the data directory")
@@ -108,21 +142,33 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     data_dir = Path(tempfile.mkdtemp(prefix="lamplighter-demo-"))
     policy = data_dir / "policy.toml"
-    policy.write_text((PROJECT_ROOT / "demo" / "policy.toml").read_text(encoding="utf-8").replace(
-        'mode = "auto"', f'mode = "{args.mode}"'), encoding="utf-8")
+    policy_text = (PROJECT_ROOT / "demo" / "policy.toml").read_text(encoding="utf-8").replace(
+        'mode = "auto"', f'mode = "{args.mode}"')
+    if args.hosted:      # many visitors share one shop, so allow more automatic fixes an hour than one team would
+        policy_text = policy_text.replace("max_actions_per_hour = 6", "max_actions_per_hour = 30")
+    policy.write_text(policy_text, encoding="utf-8")
+    try:
+        rps = min(40.0, max(6.0, float(os.environ.get("LAMPLIGHTER_DEMO_RPS", "20"))))
+    except ValueError:
+        rps = 20.0
     api_token = secrets.token_urlsafe(24)
-    lab = Lab(data_dir, policy_file=policy, llm=model, llm_patch=args.patch, api_token=api_token, public_read=True)
+    lab = Lab(data_dir, rps=rps, policy_file=policy, llm=model, llm_patch=args.patch, api_token=api_token,
+              public_read=True, retention_s=900.0 if args.hosted else 7200.0)
+    stop_house = threading.Event()
     if args.mode == "propose":
         lab.settings = replace(lab.settings, timing=replace(lab.settings.timing, approval_ttl_s=600))
     server = None
     try:
         print("starting the shop, traffic and Lamplighter ...", flush=True)
         lab.start(warmup_s=0)
-        app = create_app(lab.settings, lab.runtime.store, lab.runtime.telemetry, lab.runtime.orchestrator,
-                         demo=demo_hooks(lab))
-        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="warning"))
+        hooks = demo_hooks(lab)
+        app = create_app(lab.settings, lab.runtime.store, lab.runtime.telemetry, lab.runtime.orchestrator, demo=hooks)
+        server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level="warning"))
         threading.Thread(target=server.run, daemon=True).start()
-        print(f"\n  dashboard: http://127.0.0.1:{args.port}\n  mode: {args.mode}   model: {'on' if model else 'off'}")
+        if args.hosted:
+            threading.Thread(target=keep_house, args=(lab, hooks, stop_house), daemon=True).start()
+        print(f"\n  dashboard: http://{args.host}:{args.port}\n  mode: {args.mode}   model: {'on' if model else 'off'}"
+              f"   traffic: {rps:g} requests a second{'   hosted' if args.hosted else ''}")
         if args.mode == "propose":
             print(f"  API token for approvals (paste it into the dashboard): {api_token}")
         print("\nwarming up with healthy traffic (20 s) ...", flush=True)
@@ -162,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        stop_house.set()
         if server is not None:
             server.should_exit = True
         lab.stop()

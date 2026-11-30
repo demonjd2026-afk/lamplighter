@@ -27,7 +27,7 @@ class Runtime:
 
 def build(settings: Settings, llm: LLMClient | None = None) -> Runtime:
     store = Store(settings.db_path)
-    telemetry = JsonlTelemetry(settings.data_dir, retention_s=max(7200.0, settings.timing.lookback_s * 2))
+    telemetry = JsonlTelemetry(settings.data_dir, retention_s=max(settings.telemetry_retention_s, settings.timing.lookback_s * 2))
     actuator = ControlPlaneClient(settings.controlplane_url, settings.controlplane_token, settings.allowed_hosts)
     policy = Policy.load(settings.policy_file)
     orchestrator = Orchestrator(settings, store, telemetry, actuator, policy, llm or client_from(settings))

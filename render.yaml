@@ -1,0 +1,16 @@
+# One-click deploy of the live demo on Render: New > Blueprint > pick this repository.
+# It runs the demo shop, its traffic and Lamplighter in one small service. No keys are needed.
+services:
+  - type: web
+    name: lamplighter
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: python -m demo.run_demo --host 0.0.0.0 --hosted
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: LAMPLIGHTER_DEMO_RPS
+        value: "10"

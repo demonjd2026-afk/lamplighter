@@ -46,7 +46,7 @@ def pick_base_port(count: int = 4) -> int:
 class Lab:
     def __init__(self, data_dir: Path, seed: int = 7, rps: float = 20.0, policy_file: Path | None = None,
                  llm: LLMClient | None = None, timing: Timing | None = None, llm_patch: bool = False,
-                 api_token: str = "", public_read: bool = False) -> None:
+                 api_token: str = "", public_read: bool = False, retention_s: float = 7200.0) -> None:
         self.data_dir = Path(data_dir)
         self.cp_token = secrets.token_urlsafe(24)
         self.plane = ControlPlane(self.data_dir, pick_base_port(), self.cp_token)
@@ -54,7 +54,8 @@ class Lab:
             data_dir=self.data_dir, db_path=self.data_dir / "lamplighter.db", controlplane_url=self.plane.url,
             controlplane_token=self.cp_token, api_token=api_token, public_read=public_read,
             policy_file=policy_file or PROJECT_ROOT / "demo" / "policy.toml", releases_root=RELEASES_ROOT,
-            allowed_hosts=LOOPBACK_HOSTS, llm_patch=llm_patch, timing=timing or Timing.demo())
+            allowed_hosts=LOOPBACK_HOSTS, llm_patch=llm_patch, timing=timing or Timing.demo(),
+            telemetry_retention_s=retention_s)
         self._seed, self._rps, self._llm = seed, rps, llm
         self.traffic: TrafficGenerator | None = None
         self.runtime: Runtime | None = None

@@ -143,3 +143,14 @@ def test_demo_fault_routes_exist_only_in_the_demo_and_cannot_be_triggered_cross_
     assert settled.post("/v1/demo/scenarios/reset", headers={"X-Lamplighter-Demo": "1"}).status_code == 200
     status = demo.get("/v1/status").json()
     assert status["inputs"]["environment"] == "demo shop" and status["inputs"]["policy"]["restart"] == "approval"
+
+
+def test_hosted_demo_resets_only_after_the_newest_incident_has_been_closed_a_while():
+    from demo.run_demo import due_for_reset
+    closed = {"id": "a", "closed_at": 100.0}
+    assert due_for_reset([], 500.0, set()) is None
+    assert due_for_reset([closed], 120.0, set()) is None                     # closed too recently
+    assert due_for_reset([closed], 150.0, set()) == "a"
+    assert due_for_reset([closed], 150.0, {"a"}) is None                     # already put back
+    assert due_for_reset([closed, {"id": "b", "closed_at": None}], 900.0, set()) is None   # never under an open incident
+    assert due_for_reset([closed, {"id": "b", "closed_at": 300.0}], 350.0, {"a"}) == "b"
