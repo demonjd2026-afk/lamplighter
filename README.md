@@ -9,6 +9,7 @@ It watches a running system, finds the root cause of a failure, ships the fix, a
 traffic that the fix worked. When it cannot prove something, it does not act: it hands a human the evidence.</p>
 
 <p align="center">
+  <a href="https://lamplighter-11c2.onrender.com"><strong>Live demo</strong></a> ·
   <a href="https://youtu.be/LVmSNv-wg_0"><strong>Demo video (2:26)</strong></a> ·
   <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="docs/EVALUATION.md"><strong>Evaluation</strong></a> ·
@@ -18,6 +19,7 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
 </p>
 
 <p align="center">
+  <a href="https://lamplighter-11c2.onrender.com"><img alt="Live demo on Render" src="https://img.shields.io/badge/live%20demo-Render-46E3B7"></a>
   <a href="https://youtu.be/LVmSNv-wg_0"><img alt="Demo video on YouTube" src="https://img.shields.io/badge/demo%20video-YouTube-FF0000?logo=youtube&logoColor=white"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="104 tests, plus 3 end-to-end" src="https://img.shields.io/badge/tests-104%20%2B%203%20end--to--end-2f9e44">
@@ -72,6 +74,7 @@ from that recording, because the machine used for capture has no graphics card.
 | **Self-checks** | 104 fast tests, 3 end-to-end tests against real processes, a threat model with a test behind each control |
 | **Stack** | Python 3.11+, FastAPI, SQLite; three.js dashboard; the demo shop is standard-library Python |
 | **Needs to run** | Python only. No account, API key or container |
+| **Try it** | [Live demo](https://lamplighter-11c2.onrender.com), or one command locally |
 
 ## The problem
 
@@ -205,8 +208,13 @@ system it has been run against.
 
 ## Run it online
 
-The same demo runs as one small web service, so it can be hosted for people to try without installing anything.
-`render.yaml` is a Render blueprint for it:
+**Live demo: https://lamplighter-11c2.onrender.com** It runs on Render's free plan, so the first visit after a quiet spell takes
+about a minute to wake, then about 30 seconds for the lamps to light. It runs with the model off, so visitors
+cannot spend API credits; the video shows the model's part.
+
+To host your own copy:
+
+The demo runs as one small web service. `render.yaml` is a Render blueprint for it:
 
 1. On [Render](https://render.com), choose **New > Blueprint** and pick this repository.
 2. Accept the defaults and deploy. No keys or database are needed.
@@ -301,7 +309,7 @@ LICENSE            MIT
 | Problem statement | B3: The AI on-call engineer |
 | Demo video | https://youtu.be/LVmSNv-wg_0 |
 | Repository | https://github.com/demonjd2026-afk/lamplighter |
-| Deployed link | None. It runs locally with one command; see [Quickstart](#quickstart) |
+| Live demo | https://lamplighter-11c2.onrender.com (free plan: allow a minute to wake) |
 | Data | Synthetic only. The demo shop generates its own traffic |
 
 ## Licence
