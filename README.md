@@ -209,8 +209,8 @@ system it has been run against.
 ## Run it online
 
 **Live demo: https://lamplighter-11c2.onrender.com** It runs on Render's free plan, so the first visit after a quiet spell takes
-about a minute to wake, then about 30 seconds for the lamps to light. It runs with the model off, so visitors
-cannot spend API credits; the video shows the model's part.
+about a minute to wake, then about 30 seconds for the lamps to light. It runs with the model on
+(`claude-haiku-5-5`), so each incident's case file also gets the model's filtered notes a few seconds after it closes.
 
 To host your own copy:
 
