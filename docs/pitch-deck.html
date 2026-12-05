@@ -6,14 +6,63 @@
 @font-face{font-family:Oxanium;font-weight:200 800;src:url("deck/oxanium-latin-wght-normal.woff2") format("woff2")}
 @font-face{font-family:Manrope;font-weight:200 800;src:url("deck/manrope-latin-wght-normal.woff2") format("woff2")}
 html,body{margin:0;height:100%;background:#02040A;overflow:hidden}
-#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
-section{position:absolute;inset:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;visibility:hidden}
-section.on{visibility:visible}
+#stage{position:absolute;left:50%;top:calc(50% - 27px);width:1920px;height:1080px;transform-origin:0 0;background:#060A17;overflow:hidden}
+#scenebox{position:absolute;visibility:hidden;left:330px;top:90px;width:1640px;height:1058px}
+#edge{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 50px #060A17}
+#street{position:absolute;inset:0;width:100%;height:100%;display:block}
+#leaders{position:absolute;inset:0;width:100%;height:100%;overflow:visible;visibility:hidden}
+#tags{position:absolute;inset:0;visibility:hidden}
+#scrim{position:absolute;inset:0;visibility:hidden;background:linear-gradient(90deg,#060A17 0,#060A17 30%,rgba(6,10,23,.8) 40%,rgba(6,10,23,0) 54%),linear-gradient(0deg,#060A17 0,rgba(6,10,23,0) 22%),linear-gradient(180deg,#060A17 0,#060A17 10%,rgba(6,10,23,0) 30%)}
+#stage[data-scene="cover"] #scenebox{visibility:visible;left:330px;top:90px;width:1640px;height:1058px}
+#stage[data-scene="cover"] #scrim{visibility:visible}
+#stage[data-scene="replay"] #scenebox{visibility:visible;left:60px;top:176px;width:1380px;height:620px}
+#stage[data-scene="replay"] #tags,#stage[data-scene="replay"] #leaders{visibility:visible}
+.tag{position:absolute;left:0;top:0;transform-origin:0 0;white-space:nowrap;padding:8px 14px 9px;min-width:128px;background:#131C40;border:1px solid #2A3566;border-top:3px solid #FFB84D;font-family:Manrope,Arial,sans-serif}
+.tag b{display:block;font:700 19px/1.2 Oxanium,'Trebuchet MS',sans-serif;color:#EEF1FF}
+.tag span{display:block;font-size:15px;color:#9AA6D6}
+.tag i{position:absolute;left:-1px;bottom:100%;font:700 13px/1 Oxanium,'Trebuchet MS',sans-serif;font-style:normal;color:#060A17;background:#FF6B80;padding:5px 9px;display:none}
+.tag.root i{display:block}
+.tag.failing,.tag.dark{border-color:#FF6B80} .tag.failing span,.tag.dark span{color:#FF8A9A;font-weight:600}
+#leaders path{fill:none;stroke:#3A4680;stroke-width:1.5} #leaders path.lead.failing,#leaders path.lead.dark{stroke:#FF6B80}
+section{position:absolute;inset:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}
+section.on{opacity:1;visibility:visible;transition:opacity .35s ease}
+section[data-scene]{background:transparent}
 section > *{position:relative} section > .backdrop, section > .source{position:absolute}
 h1,h2,h3,p{margin:0} .xi{display:block} .arr{clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}
-#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px;font:600 14px Manrope,Arial,sans-serif;color:#9AA6D6;background:rgba(2,4,10,.72)}
-#bar button{font:600 14px Manrope,Arial,sans-serif;color:#EEF1FF;background:#131C40;border:1px solid #2A3566;padding:8px 16px;cursor:pointer}
-#bar button:focus-visible{outline:2px solid #48E9B4}
+.still{display:none}
+.nogl .still{display:block} .nogl #scenebox,.nogl #scrim{display:none}
+.rv{opacity:0}
+section.on .rv{animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 60ms + 150ms)}
+section.on .fill,section.on .vf{transform-origin:left center;animation:grow 1s cubic-bezier(.2,.7,.2,1) .7s both}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#replay{padding:96px 128px 96px}
+#replay h2{margin:0;min-height:72px}
+#replay img.still{position:absolute;left:128px;top:236px;width:1150px;height:523px;object-fit:contain}
+.rp-panel{position:absolute;right:128px;top:250px;width:300px;background:#0D1430;border:2px solid #2A3566;border-top:6px solid #48E9B4;padding:32px 32px 36px}
+.rp-panel[data-mood="alarm"]{border-top-color:#FF6B80}
+.rp-big{font:800 84px/1 Oxanium,'Trebuchet MS',sans-serif;color:#EEF1FF;font-variant-numeric:tabular-nums}
+.rp-panel[data-mood="alarm"] .rp-big{color:#FF8A9A}
+.rp-cap{font-size:24px;line-height:1.3;color:#C4CCEC;margin:10px 0 28px}
+.rp-clock{font:700 40px/1 Oxanium,'Trebuchet MS',sans-serif;color:#FFB84D;font-variant-numeric:tabular-nums;margin:0 0 28px}
+#rp-go{width:100%;font:700 24px/1.2 Oxanium,'Trebuchet MS',sans-serif;color:#060A17;background:#FFB84D;border:0;padding:18px 12px;cursor:pointer}
+#rp-go:disabled{background:#2A3566;color:#C4CCEC;cursor:default}
+#rp-go:focus-visible{outline:3px solid #48E9B4;outline-offset:3px}
+.rp-stages{position:absolute;left:128px;right:128px;bottom:150px;display:flex;gap:16px}
+.rp-stage{flex:1;background:#0D1430;border:2px solid #2A3566;padding:18px 22px;transition:background .4s,border-color .4s}
+.rp-stage .rs-t{font:800 34px/1.1 Oxanium,'Trebuchet MS',sans-serif;color:#6C78AA;transition:color .4s}
+.rp-stage .rs-n{font-size:24px;line-height:1.3;color:#9AA6D6}
+.rp-stage.lit{background:#0B1D1E;border-color:#48E9B4} .rp-stage.lit .rs-t{color:#6DF0C6} .rp-stage.lit .rs-n{color:#EEF1FF}
+#rp-s0.lit{background:#1A0C18;border-color:#FF6B80} #rp-s0.lit .rs-t{color:#FF8A9A}
+.rp-note{position:absolute;left:128px;right:128px;bottom:96px;font-size:24px;color:#9AA6D6}
+.pill{transition:color .4s,border-color .4s,background .4s}
+#bar{position:fixed;left:0;right:0;bottom:0;height:54px;display:flex;gap:18px;align-items:center;justify-content:center;font:600 14px Manrope,Arial,sans-serif;color:#9AA6D6;background:#02040A}
+#bar button.nav{font:700 14px Manrope,Arial,sans-serif;color:#EEF1FF;background:#131C40;border:1px solid #2A3566;padding:8px 14px;cursor:pointer}
+#bar button:focus-visible{outline:2px solid #48E9B4;outline-offset:2px}
+#rail{display:flex;gap:10px;align-items:center}
+.lampdot{width:14px;height:14px;border-radius:50%;border:0;padding:0;background:#232C55;cursor:pointer;transition:background .3s,box-shadow .3s,transform .3s}
+.lampdot.past{background:#8A6A32}
+.lampdot.now{background:#FFB84D;box-shadow:0 0 14px 4px rgba(255,184,77,.65);transform:scale(1.25)}
 #bar a{color:#6DF0C6}
 section { padding:128px; background:#060A17; color:#EEF1FF; font-family:'Manrope', Arial, sans-serif; display:flex; flex-direction:column; counter-increment:page; }
 section.alt { background:#0D1430; }
@@ -116,12 +165,15 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 .colbox h3 { font-size:44px; margin:0 0 32px; }
 .lk.wide { flex:1.35; }
 
-@media print{@page{size:1920px 1080px;margin:0} html,body{height:auto;overflow:visible;background:#060A17} #bar{display:none} #stage{position:static;transform:none!important;width:auto;height:auto} section{position:relative;visibility:visible;break-after:page;page-break-after:always} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media (prefers-reduced-motion: reduce){.rv{opacity:1} section.on .rv,section.on .fill,section.on .vf{animation:none} section{transition:none}}
+@media print{@page{size:1920px 1080px;margin:0} html,body{height:auto;overflow:visible;background:#060A17} #bar,#scenebox,#scrim,#rp-go{display:none!important} #stage{position:static;transform:none!important;width:auto;height:auto;overflow:visible} section{position:relative;opacity:1;visibility:visible;break-after:page;page-break-after:always} section[data-scene]{background:#060A17} .still{display:block!important} .rv{opacity:1!important;animation:none!important} .fill,.vf{animation:none!important} .rp-stage{background:#0B1D1E;border-color:#48E9B4} .rp-stage .rs-t{color:#6DF0C6} .rp-stage .rs-n{color:#EEF1FF} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div id="stage">
-<section id="cover">
-<img class="backdrop" src="deck/cover.jpg" alt="A night street of four lamps for four services. The checkout lamp glows red and a small green drone is flying toward it.">
-<p class="pill">03:07 AM / checkout is failing</p>
+<div id="scenebox"><canvas id="street" aria-hidden="true"></canvas><div id="edge"></div><svg id="leaders" aria-hidden="true"></svg><div id="tags" aria-hidden="true"></div></div>
+<div id="scrim"></div>
+<section id="cover" data-title="Lamplighter" data-scene="cover">
+<img class="backdrop still" src="deck/cover.jpg" alt="A night street of four lamps for four services. The checkout lamp glows red and a small green drone is flying toward it.">
+<p class="pill" id="cover-pill">03:07 AM / checkout is failing</p>
 <div class="spacer"></div>
 <h1>Lamplighter</h1>
 <p class="lead" style="margin-top:32px; width:600px">An AI on-call engineer that has to prove its work.</p>
@@ -132,7 +184,7 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div><p class="k">Built by</p><p class="v">Jayanth Dolai</p></div>
 </div>
 </section>
-<section id="problem" class="alt">
+<section id="problem" data-title="The problem" class="alt">
 <p class="kicker">The problem</p>
 <h2>When software breaks, a person still wakes up</h2>
 <div class="two">
@@ -144,12 +196,24 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 </div>
 </div>
 </section>
-<section id="idea" class="accent">
+<section id="idea" data-title="The rule" class="accent">
 <p class="statement">Fix what you can prove.</p>
 <p class="statement">Wake a human when you can’t.</p>
 <p class="statement-sub">Every claim points at evidence. Every action is rehearsed first. “I don’t know” is an allowed answer.</p>
 </section>
-<section id="how">
+<section id="replay" data-title="Watch it happen" data-scene="replay">
+<div class="rp-top"><p class="kicker">Watch it happen: a real run, replayed at real speed</p><h2 id="rp-head">Every lamp is lit</h2></div>
+<img class="still" src="dashboard.jpg" alt="The Lamplighter dashboard after the fix: every lamp lit, headline reads Fixed and proven in 20 seconds">
+<div class="rp-panel" id="rp-gauge" data-mood="calm"><p class="rp-big" id="rp-pct">0.0%</p><p class="rp-cap">of requests failing, last 10 s</p><p class="rp-clock" id="rp-clock">T + 0.0 s</p><button id="rp-go" type="button">Ship a broken release</button></div>
+<div class="rp-stages">
+<div class="rp-stage" id="rp-s0"><p class="rs-t">T + 0 s</p><p class="rs-n">Bug ships</p></div>
+<div class="rp-stage" id="rp-s1"><p class="rs-t">3.1 s</p><p class="rs-n">Noticed, cause found</p></div>
+<div class="rp-stage" id="rp-s2"><p class="rs-t">8.0 s</p><p class="rs-n">Fix rehearsed in a sandbox</p></div>
+<div class="rp-stage" id="rp-s3"><p class="rs-t">10.1 s</p><p class="rs-n">Rolled back</p></div>
+<div class="rp-stage" id="rp-s4"><p class="rs-t">20.4 s</p><p class="rs-n">Proven on live traffic</p></div>
+</div>
+<p class="rp-note">This is the product’s own 3D view, driven by data recorded from a real run on 24 Nov 2026. Nothing here is scripted by hand.</p>
+</section><section id="how" data-title="How it works">
 <p class="kicker">How it works</p>
 <h2>One incident, six steps, each one checkable</h2>
 <div class="flow">
@@ -172,7 +236,7 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div class="chip"><p class="cv">5 of 5</p><p class="ck">checks passed before it acted</p></div>
 </div>
 </section>
-<section id="proof" class="alt">
+<section id="proof" data-title="The proof" class="alt">
 <p class="kicker">The proof</p>
 <h2>It rehearses the fix before it touches production</h2>
 <div class="two mid">
@@ -181,10 +245,10 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div class="meter"><p class="mh"><b>With the fix:</b> the same requests</p><div class="track"><div class="fill good"></div></div><p class="mn">25 of 25 are now served.</p></div>
 <div class="meter"><p class="mh"><b>Healthy traffic:</b> recorded good requests</p><div class="track"><div class="fill same"></div></div><p class="mn">50 of 50 come back identical. The fix breaks nothing else.</p></div>
 </div>
-<div><img class="shot" src="case-file.jpg" alt="The case file for one incident, with panels for trigger, root cause, decision, checks, proof and activity log"><p class="cap">The case file Lamplighter writes for every incident.</p></div>
+<div class="shotwrap"><img class="shot" src="case-file.jpg" alt="The case file for one incident, with panels for trigger, root cause, decision, checks, proof and activity log"><p class="cap">The case file Lamplighter writes for every incident.</p></div>
 </div>
 </section>
-<section id="architecture">
+<section id="architecture" data-title="Architecture">
 <div class="two mid">
 <div class="side">
 <p class="kicker">Architecture</p>
@@ -195,7 +259,7 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <img class="arch" src="architecture.png" alt="Lamplighter architecture diagram: telemetry in, detection, evidence, diagnosis, policy, sandbox rehearsal, action, verification and postmortem">
 </div>
 </section>
-<section id="model" class="alt">
+<section id="model" data-title="The AI model" class="alt">
 <p class="kicker">The AI model</p>
 <h2>The model writes. It never decides.</h2>
 <div class="pipe">
@@ -210,14 +274,14 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div class="verdict no"><p class="vk">Dropped</p><p class="vq">“Exactly 7919 customers were affected.”</p><p class="vw">A sentence planted in the benchmark. No evidence holds that number.</p></div>
 </div>
 </section>
-<section id="results" class="foot">
+<section id="results" data-title="Results" class="foot">
 <p class="kicker">Results</p>
 <h2>Measured, not claimed</h2>
 <div class="nums">
-<div class="num"><p class="big">24/24</p><p class="what">correct responses across 8 kinds of failure, 3 runs each</p></div>
-<div class="num"><p class="big">0</p><p class="what">wrong actions taken on production</p></div>
-<div class="num"><p class="big">350/350</p><p class="what">planted fabrications dropped by the filter on model output</p></div>
-<div class="num"><p class="big">0.96</p><p class="what">faithfulness of live model narratives, scored with DeepEval</p></div>
+<div class="num"><p class="big" data-count="24" data-tail="/24">24/24</p><p class="what">correct responses across 8 kinds of failure, 3 runs each</p></div>
+<div class="num"><p class="big" data-count="0">0</p><p class="what">wrong actions taken on production</p></div>
+<div class="num"><p class="big" data-count="350" data-tail="/350">350/350</p><p class="what">planted fabrications dropped by the filter on model output</p></div>
+<div class="num"><p class="big" data-count="0.96" data-dec="2">0.96</p><p class="what">faithfulness of live model narratives, scored with DeepEval</p></div>
 </div>
 <div class="versus">
 <div class="vrow"><p class="vl">Lamplighter</p><div class="vt"><div class="vf"></div></div><p class="vn">24 of 24 correct</p></div>
@@ -225,12 +289,12 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 </div>
 <p class="source">Source: docs/EVALUATION.md and docs/MODEL_EVALUATION.md in the repository. Known limit: the filter misses a false claim with no number in it (0 of 20 caught).</p>
 </section>
-<section id="demo" class="alt">
+<section id="demo" data-title="See it run" class="alt">
 <p class="kicker">See it run</p>
 <h2>A live system you can break yourself</h2>
 <div class="shots">
-<div><img class="shot wide" src="dashboard.jpg" alt="The Lamplighter dashboard after a fix: every lamp lit, headline reads Fixed and proven in 20 seconds"><p class="cap">Every lamp is a live service. Every spark is a customer request.</p></div>
-<div><img class="shot wide" src="case-file.jpg" alt="The case file for an incident, showing root cause, checks and proof"><p class="cap">Each incident gets a case file with its evidence and proof.</p></div>
+<div class="shotwrap"><img class="shot wide" src="dashboard.jpg" alt="The Lamplighter dashboard after a fix: every lamp lit, headline reads Fixed and proven in 20 seconds"><p class="cap">Every lamp is a live service. Every spark is a customer request.</p></div>
+<div class="shotwrap"><img class="shot wide" src="case-file.jpg" alt="The case file for an incident, showing root cause, checks and proof"><p class="cap">Each incident gets a case file with its evidence and proof.</p></div>
 </div>
 <div class="linkrow">
 <div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.200-3 14.800 0 18"/></svg><div class="lt"><p class="label">Live demo</p><p class="url"><a href="https://lamplighter-11c2.onrender.com">lamplighter-11c2.onrender.com</a></p></div></div>
@@ -238,7 +302,7 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div class="lk wide"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.500 7-5 5 5 5M15.500 7l5 5-5 5"/></svg><div class="lt"><p class="label">Code and evaluation</p><p class="url"><a href="https://github.com/demonjd2026-afk/lamplighter">github.com/demonjd2026-afk/lamplighter</a></p></div></div>
 </div>
 </section>
-<section id="next">
+<section id="next" data-title="Limits and next">
 <p class="kicker">Honest limits</p>
 <h2>What it can’t do yet, and what comes next</h2>
 <div class="cols">
@@ -262,8 +326,8 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 </div>
 </div>
 </section>
-<section id="close">
-<img class="backdrop" src="deck/close.jpg" alt="The same night street with all four lamps lit and the green drone resting">
+<section id="close" data-title="Thank you" data-scene="cover">
+<img class="backdrop still" src="deck/close.jpg" alt="The same night street with all four lamps lit and the green drone resting">
 <p class="pill ok">03:07 AM / fixed and proven in 20 s</p>
 <div class="spacer"></div>
 <p class="thanks">Thank you</p>
@@ -276,12 +340,6 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 </div>
 </section>
 </div>
-<div id="bar"><button id="prev" aria-label="Previous slide">Back</button><span id="count" aria-live="polite"></span><button id="next" aria-label="Next slide">Next</button><span>Arrow keys also work</span><a href="pitch-deck.pdf">PDF</a></div>
-<script>
-const slides=[...document.querySelectorAll("section")],stage=document.getElementById("stage");let at=0;
-function fit(){const s=Math.min(innerWidth/1920,(innerHeight-46)/1080);stage.style.transform="scale("+s+") translate(-50%,-50%)";stage.style.marginTop="-23px"}
-function show(n){at=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>s.classList.toggle("on",i===at));document.getElementById("count").textContent=(at+1)+" / "+slides.length;history.replaceState(null,"","#"+(at+1))}
-document.getElementById("prev").onclick=()=>show(at-1);document.getElementById("next").onclick=()=>show(at+1);
-addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key))show(at+1);if(["ArrowLeft","PageUp"].includes(e.key))show(at-1);if(e.key==="Home")show(0);if(e.key==="End")show(slides.length-1)});
-addEventListener("resize",fit);fit();show((parseInt(location.hash.slice(1))||1)-1);
-</script></body></html>
+<div id="bar"><button class="nav" id="prev" aria-label="Previous slide">Back</button><div id="rail"></div><button class="nav" id="next" aria-label="Next slide">Next</button><span id="count" aria-live="polite"></span><span>Arrow keys work too</span><a href="pitch-deck.pdf">PDF</a></div>
+<script src="deck/deck.js"></script>
+</body></html>
