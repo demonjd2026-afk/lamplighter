@@ -11,6 +11,7 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
 <p align="center">
   <a href="https://lamplighter-11c2.onrender.com"><strong>Live demo</strong></a> ·
   <a href="https://youtu.be/LVmSNv-wg_0"><strong>Demo video (2:26)</strong></a> ·
+  <a href="https://demonjd2026-afk.github.io/lamplighter/pitch-deck.html"><strong>Pitch deck</strong></a> ·
   <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="docs/EVALUATION.md"><strong>Evaluation</strong></a> ·
   <a href="docs/MODEL_EVALUATION.md"><strong>Model evaluation</strong></a> ·
@@ -263,7 +264,7 @@ render.yaml        one-click hosting of the live demo on Render
 eval/              fault scenarios with ground truth, the lab, both evaluation runners, fixtures and raw results
 ui/                dashboard source (three.js scene and HUD); builds the committed bundle
 tests/             unit, security and end-to-end tests
-docs/              architecture, threat model, evaluation, model evaluation
+docs/              architecture, threat model, evaluation, model evaluation, pitch deck
 LICENSE            MIT
 ```
 
@@ -308,6 +309,7 @@ LICENSE            MIT
 | Track | Automation |
 | Problem statement | B3: The AI on-call engineer |
 | Demo video | https://youtu.be/LVmSNv-wg_0 |
+| Pitch deck | https://demonjd2026-afk.github.io/lamplighter/pitch-deck.html ([PDF](docs/pitch-deck.pdf)) |
 | Repository | https://github.com/demonjd2026-afk/lamplighter |
 | Live demo | https://lamplighter-11c2.onrender.com (free plan: allow a minute to wake) |
 | Data | Synthetic only. The demo shop generates its own traffic |

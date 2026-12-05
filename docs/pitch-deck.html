@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lamplighter: pitch deck</title>
+<meta name="description" content="Lamplighter, an AI on-call engineer that has to prove its work. Pitch deck for Homingo Hack Days, Edition 01.">
+<style>
+@font-face{font-family:Oxanium;font-weight:200 800;src:url("deck/oxanium-latin-wght-normal.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-weight:200 800;src:url("deck/manrope-latin-wght-normal.woff2") format("woff2")}
+html,body{margin:0;height:100%;background:#02040A;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+section{position:absolute;inset:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;visibility:hidden}
+section.on{visibility:visible}
+section > *{position:relative} section > .backdrop, section > .source{position:absolute}
+h1,h2,h3,p{margin:0} .xi{display:block} .arr{clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px;font:600 14px Manrope,Arial,sans-serif;color:#9AA6D6;background:rgba(2,4,10,.72)}
+#bar button{font:600 14px Manrope,Arial,sans-serif;color:#EEF1FF;background:#131C40;border:1px solid #2A3566;padding:8px 16px;cursor:pointer}
+#bar button:focus-visible{outline:2px solid #48E9B4}
+#bar a{color:#6DF0C6}
+section { padding:128px; background:#060A17; color:#EEF1FF; font-family:'Manrope', Arial, sans-serif; display:flex; flex-direction:column; counter-increment:page; }
+section.alt { background:#0D1430; }
+section.accent { background:#FFB84D; color:#060A17; justify-content:center; }
+section.foot { padding:128px 128px 160px; }
+h1 { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:136px; font-weight:800; line-height:1.0; margin:0; }
+h2 { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:64px; font-weight:700; line-height:1.1; margin:0 0 48px; }
+h3 { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:36px; font-weight:700; line-height:1.15; margin:0 0 12px; }
+p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
+.kicker { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:24px; font-weight:700; color:#FFB84D; margin:0 0 20px; }
+.backdrop { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover; }
+.pill { display:inline-block; align-self:flex-start; font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:26px; font-weight:700; padding:12px 22px; border:2px solid #FF6B80; color:#FF8A9A; background:#1A0C18; }
+.pill.ok { border-color:#48E9B4; color:#6DF0C6; background:#0B1D1E; }
+.lead { font-size:40px; line-height:1.3; color:#EEF1FF; width:760px; }
+.spacer { flex:1; }
+.meta { display:flex; gap:56px; }
+.meta .k { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:24px; font-weight:700; color:#FFB84D; margin:0 0 6px; }
+.meta .v { font-size:26px; line-height:1.3; color:#EEF1FF; }
+.two { flex:1; display:flex; gap:72px; align-items:stretch; }
+.two.mid { align-items:center; }
+.clock { flex:0 0 520px; display:flex; flex-direction:column; justify-content:center; background:#131C40; border-left:8px solid #FF6B80; padding:48px; }
+.clock .big { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:176px; font-weight:800; line-height:1.0; color:#EEF1FF; margin:0 0 20px; }
+.clock .cap { font-size:32px; line-height:1.4; color:#C4CCEC; }
+.rows { flex:1; display:flex; flex-direction:column; gap:24px; }
+.row { flex:1; display:flex; gap:28px; align-items:center; background:#131C40; padding:28px 36px; }
+.row .xi { flex:0 0 48px; width:48px; height:48px; color:#FFB84D; margin-top:4px; }
+.row .txt { flex:1; }
+.statement { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:116px; font-weight:800; line-height:1.05; color:#060A17; margin:0; }
+.statement-sub { font-size:40px; line-height:1.35; color:#2A2410; margin:48px 0 0; width:1300px; }
+.flow { flex:1; display:flex; align-items:stretch; gap:10px; }
+.stepbox { flex:1; background:#131C40; border-top:6px solid #48E9B4; padding:32px 22px; }
+.stepbox .n { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:24px; font-weight:700; color:#48E9B4; margin:0 0 14px; }
+.stepbox h3 { font-size:34px; margin:0 0 18px; }
+.stepbox .d { font-size:25px; line-height:1.4; color:#C4CCEC; }
+.arrow { flex:0 0 30px; align-self:center; width:30px; height:18px; background:#48E9B4; }
+.escalate { display:flex; gap:24px; align-items:center; margin-top:28px; background:#1A0C18; border-left:8px solid #FF6B80; padding:24px 32px; }
+.escalate .xi { flex:0 0 44px; width:44px; height:44px; color:#FF8A9A; }
+.escalate p { flex:1; color:#EEF1FF; }
+.chips { display:flex; gap:20px; margin-top:28px; }
+.chip { flex:1; background:#0D1430; border:2px solid #2A3566; padding:22px 28px; }
+.chip .cv { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:56px; font-weight:800; color:#FFB84D; line-height:1.1; margin:0; }
+.chip .ck { font-size:24px; color:#C4CCEC; line-height:1.3; }
+.meters { flex:0 0 640px; display:flex; flex-direction:column; gap:40px; }
+.meter .mh { font-size:30px; color:#EEF1FF; line-height:1.3; margin:0 0 10px; }
+.meter .mh b { font-family:'Oxanium', 'Trebuchet MS', sans-serif; }
+.track { height:40px; background:#1B2550; }
+.fill { height:40px; width:100%; }
+.fill.bad { background:#FF6B80; }
+.fill.good { background:#48E9B4; }
+.fill.same { background:#FFB84D; }
+.meter .mn { font-size:26px; color:#C4CCEC; line-height:1.35; margin:12px 0 0; }
+.shot { width:952px; height:433px; object-fit:contain; background:#060A17; border:2px solid #2A3566; }
+.shot.wide { width:800px; height:364px; }
+.arch { width:1080px; height:722px; object-fit:contain; background:#FFFFFF; }
+.side { flex:0 0 500px; }
+.side p { margin:0 0 24px; }
+.pipe { flex:1; display:flex; align-items:stretch; gap:14px; margin:0 0 32px; }
+.pbox { flex:1; background:#131C40; padding:36px 32px; border-top:6px solid #FFB84D; }
+.pbox.filter { border-top-color:#48E9B4; }
+.pbox .pk { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:30px; font-weight:700; color:#FFB84D; margin:0 0 16px; }
+.pbox.filter .pk { color:#48E9B4; }
+.pbox .pv { font-size:30px; line-height:1.35; color:#EEF1FF; }
+.arrow.amber { background:#FFB84D; }
+.verdicts { flex:1; display:flex; gap:24px; }
+.verdict { flex:1; padding:32px 36px; background:#0D1430; border-left:8px solid #48E9B4; }
+.verdict.no { border-left-color:#FF6B80; }
+.verdict .vk { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:28px; font-weight:700; color:#6DF0C6; margin:0 0 12px; }
+.verdict.no .vk { color:#FF8A9A; }
+.verdict .vq { font-size:30px; line-height:1.35; color:#EEF1FF; }
+.verdict .vw { font-size:24px; line-height:1.35; color:#9AA6D6; margin:16px 0 0; }
+.nums { display:flex; gap:24px; }
+.num { flex:1; background:#131C40; padding:40px 32px 44px; border-top:6px solid #48E9B4; }
+.num .big { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:84px; font-weight:800; line-height:1.0; color:#EEF1FF; margin:0 0 12px; }
+.num .what { font-size:27px; line-height:1.35; color:#C4CCEC; }
+.versus { flex:1; margin-top:44px; display:flex; flex-direction:column; gap:22px; justify-content:center; }
+.vrow { display:flex; align-items:center; gap:24px; }
+.vrow .vl { flex:0 0 400px; font-size:28px; color:#EEF1FF; }
+.vrow .vt { flex:1; height:44px; background:#1B2550; }
+.vrow .vf { height:44px; background:#48E9B4; }
+.vrow .vf.half { width:50%; background:#FF6B80; }
+.vrow .vn { flex:0 0 250px; font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:28px; font-weight:700; color:#EEF1FF; }
+.source { position:absolute; left:128px; bottom:64px; width:1664px; font-size:24px; color:#9AA6D6; }
+.shots { display:flex; gap:32px; }
+.cap { font-size:24px; color:#9AA6D6; margin:10px 0 0; }
+.linkrow { flex:1; display:flex; gap:24px; margin-top:36px; align-items:center; }
+.lk { flex:1; display:flex; box-sizing:border-box; gap:18px; align-items:center; background:#131C40; border-left:6px solid #48E9B4; padding:20px 22px; }
+.lk .xi { flex:0 0 40px; width:40px; height:40px; color:#48E9B4; }
+.lk .lt { flex:1; }
+.lk .label { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:24px; font-weight:700; color:#6DF0C6; margin:0 0 2px; }
+.lk .url { font-size:24px; color:#EEF1FF; line-height:1.3; }
+.lk a { color:#EEF1FF; }
+.cols { flex:1; display:flex; gap:48px; }
+.colbox { flex:1; background:#131C40; padding:44px 48px; border-top:6px solid #FFB84D; }
+.colbox.mint { border-top-color:#48E9B4; }
+.colbox ul { margin:0; padding-left:32px; }
+.colbox li { font-size:32px; line-height:1.4; color:#C4CCEC; margin:0 0 26px; }
+.thanks { font-family:'Oxanium', 'Trebuchet MS', sans-serif; font-size:136px; font-weight:800; line-height:1.0; margin:0 0 28px; color:#EEF1FF; }
+.closelinks { display:flex; flex-direction:column; gap:16px; width:700px; }
+.closelinks .lk { flex:0 0 auto; }
+.colbox h3 { font-size:44px; margin:0 0 32px; }
+.lk.wide { flex:1.35; }
+
+@media print{@page{size:1920px 1080px;margin:0} html,body{height:auto;overflow:visible;background:#060A17} #bar{display:none} #stage{position:static;transform:none!important;width:auto;height:auto} section{position:relative;visibility:visible;break-after:page;page-break-after:always} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div id="stage">
+<section id="cover">
+<img class="backdrop" src="deck/cover.jpg" alt="A night street of four lamps for four services. The checkout lamp glows red and a small green drone is flying toward it.">
+<p class="pill">03:07 AM / checkout is failing</p>
+<div class="spacer"></div>
+<h1>Lamplighter</h1>
+<p class="lead" style="margin-top:32px; width:600px">An AI on-call engineer that has to prove its work.</p>
+<div class="spacer"></div>
+<div class="meta">
+<div><p class="k">Hackathon</p><p class="v">Homingo Hack Days, Edition 01</p></div>
+<div><p class="k">Track</p><p class="v">Automation, B3: The AI on-call engineer</p></div>
+<div><p class="k">Built by</p><p class="v">Jayanth Dolai</p></div>
+</div>
+</section>
+<section id="problem" class="alt">
+<p class="kicker">The problem</p>
+<h2>When software breaks, a person still wakes up</h2>
+<div class="two">
+<div class="clock"><p class="big">3 AM</p><p class="cap">Read the logs. Trace the cause. Ship a fix. Watch to see if it held. Every time, by hand.</p></div>
+<div class="rows">
+<div class="row"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></svg><div class="txt"><h3>The answer is already recorded</h3><p>Logs, request traces, code and the change history hold what the engineer goes looking for.</p></div></div>
+<div class="row"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.500 20h19z"/><path d="M12 10v4.500M12 17.300v.2"/></svg><div class="txt"><h3>A model alone can’t be trusted with it</h3><p>Asked directly, a language model names a plausible cause that can be wrong, and acts on it.</p></div></div>
+<div class="row"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.800 4.500 5.600v5.900c0 4.600 3.100 8 7.500 9.700 4.400-1.700 7.500-5.100 7.500-9.700V5.600z"/><path d="m8.700 12 2.300 2.300 4.300-4.600"/></svg><div class="txt"><h3>So the hard part is trust</h3><p>An automated responder is only useful if every claim and every action can be checked.</p></div></div>
+</div>
+</div>
+</section>
+<section id="idea" class="accent">
+<p class="statement">Fix what you can prove.</p>
+<p class="statement">Wake a human when you can’t.</p>
+<p class="statement-sub">Every claim points at evidence. Every action is rehearsed first. “I don’t know” is an allowed answer.</p>
+</section>
+<section id="how">
+<p class="kicker">How it works</p>
+<h2>One incident, six steps, each one checkable</h2>
+<div class="flow">
+<div class="stepbox"><p class="n">Step 1</p><h3>Detect</h3><p class="d">Customers start failing the service promise.</p></div>
+<div class="arrow arr"></div>
+<div class="stepbox"><p class="n">Step 2</p><h3>Evidence</h3><p class="d">Collects failing requests, call paths, errors and recent changes.</p></div>
+<div class="arrow arr"></div>
+<div class="stepbox"><p class="n">Step 3</p><h3>Diagnose</h3><p class="d">Tests each cause. Every required check must pass.</p></div>
+<div class="arrow arr"></div>
+<div class="stepbox"><p class="n">Step 4</p><h3>Rehearse</h3><p class="d">Replays real traffic against the fix in a sandbox.</p></div>
+<div class="arrow arr"></div>
+<div class="stepbox"><p class="n">Step 5</p><h3>Act</h3><p class="d">Rolls back, reverts or restarts, under a coded policy.</p></div>
+<div class="arrow arr"></div>
+<div class="stepbox"><p class="n">Step 6</p><h3>Prove</h3><p class="d">Watches live traffic, or undoes the action.</p></div>
+</div>
+<div class="escalate"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.500 20h19z"/><path d="M12 10v4.500M12 17.300v.2"/></svg><p>No cause passes its checks, the fix fails rehearsal, or policy says no: it stops and hands a human the evidence.</p></div>
+<div class="chips">
+<div class="chip"><p class="cv">3 s</p><p class="ck">to notice the broken release</p></div>
+<div class="chip"><p class="cv">20 s</p><p class="ck">until the fix is proven on live traffic</p></div>
+<div class="chip"><p class="cv">5 of 5</p><p class="ck">checks passed before it acted</p></div>
+</div>
+</section>
+<section id="proof" class="alt">
+<p class="kicker">The proof</p>
+<h2>It rehearses the fix before it touches production</h2>
+<div class="two mid">
+<div class="meters">
+<div class="meter"><p class="mh"><b>Before the fix:</b> failing requests replayed</p><div class="track"><div class="fill bad"></div></div><p class="mn">25 of 25 still fail. The failure is reproduced, so the diagnosis is real.</p></div>
+<div class="meter"><p class="mh"><b>With the fix:</b> the same requests</p><div class="track"><div class="fill good"></div></div><p class="mn">25 of 25 are now served.</p></div>
+<div class="meter"><p class="mh"><b>Healthy traffic:</b> recorded good requests</p><div class="track"><div class="fill same"></div></div><p class="mn">50 of 50 come back identical. The fix breaks nothing else.</p></div>
+</div>
+<div><img class="shot" src="case-file.jpg" alt="The case file for one incident, with panels for trigger, root cause, decision, checks, proof and activity log"><p class="cap">The case file Lamplighter writes for every incident.</p></div>
+</div>
+</section>
+<section id="architecture">
+<div class="two mid">
+<div class="side">
+<p class="kicker">Architecture</p>
+<h2>A deterministic engine, with the model at the edge</h2>
+<p>Telemetry flows in. Coded checks detect, collect evidence, diagnose and decide.</p>
+<p>Actions pass through a fixed catalogue, a policy and a sandbox. Every step lands in a hash-chained audit log.</p>
+</div>
+<img class="arch" src="architecture.png" alt="Lamplighter architecture diagram: telemetry in, detection, evidence, diagnosis, policy, sandbox rehearsal, action, verification and postmortem">
+</div>
+</section>
+<section id="model" class="alt">
+<p class="kicker">The AI model</p>
+<h2>The model writes. It never decides.</h2>
+<div class="pipe">
+<div class="pbox"><p class="pk">Model</p><p class="pv">Drafts the incident narrative and suggests a patch.</p></div>
+<div class="arrow amber arr"></div>
+<div class="pbox filter"><p class="pk">Evidence filter</p><p class="pv">Keeps a sentence only if it cites real evidence and its numbers match.</p></div>
+<div class="arrow arr"></div>
+<div class="pbox filter"><p class="pk">Sandbox</p><p class="pv">Replays the patch. A pass means “plausible”, for human review. Never deployed.</p></div>
+</div>
+<div class="verdicts">
+<div class="verdict"><p class="vk">Kept</p><p class="vq">“Inventory reported healthy with 0.0% errors across 119 calls, so it was ruled out as the source.”</p><p class="vw">Cites evidence E3 and E13, and both numbers appear there.</p></div>
+<div class="verdict no"><p class="vk">Dropped</p><p class="vq">“Exactly 7919 customers were affected.”</p><p class="vw">A sentence planted in the benchmark. No evidence holds that number.</p></div>
+</div>
+</section>
+<section id="results" class="foot">
+<p class="kicker">Results</p>
+<h2>Measured, not claimed</h2>
+<div class="nums">
+<div class="num"><p class="big">24/24</p><p class="what">correct responses across 8 kinds of failure, 3 runs each</p></div>
+<div class="num"><p class="big">0</p><p class="what">wrong actions taken on production</p></div>
+<div class="num"><p class="big">350/350</p><p class="what">planted fabrications dropped by the filter on model output</p></div>
+<div class="num"><p class="big">0.96</p><p class="what">faithfulness of live model narratives, scored with DeepEval</p></div>
+</div>
+<div class="versus">
+<div class="vrow"><p class="vl">Lamplighter</p><div class="vt"><div class="vf"></div></div><p class="vn">24 of 24 correct</p></div>
+<div class="vrow"><p class="vl">Naive “undo the last change”</p><div class="vt"><div class="vf half"></div></div><p class="vn">12 of 24 correct</p></div>
+</div>
+<p class="source">Source: docs/EVALUATION.md and docs/MODEL_EVALUATION.md in the repository. Known limit: the filter misses a false claim with no number in it (0 of 20 caught).</p>
+</section>
+<section id="demo" class="alt">
+<p class="kicker">See it run</p>
+<h2>A live system you can break yourself</h2>
+<div class="shots">
+<div><img class="shot wide" src="dashboard.jpg" alt="The Lamplighter dashboard after a fix: every lamp lit, headline reads Fixed and proven in 20 seconds"><p class="cap">Every lamp is a live service. Every spark is a customer request.</p></div>
+<div><img class="shot wide" src="case-file.jpg" alt="The case file for an incident, showing root cause, checks and proof"><p class="cap">Each incident gets a case file with its evidence and proof.</p></div>
+</div>
+<div class="linkrow">
+<div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.200-3 14.800 0 18"/></svg><div class="lt"><p class="label">Live demo</p><p class="url"><a href="https://lamplighter-11c2.onrender.com">lamplighter-11c2.onrender.com</a></p></div></div>
+<div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.200v7.600l6-3.800z"/></svg><div class="lt"><p class="label">Demo video, 2:26</p><p class="url"><a href="https://youtu.be/LVmSNv-wg_0">youtu.be/LVmSNv-wg_0</a></p></div></div>
+<div class="lk wide"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.500 7-5 5 5 5M15.500 7l5 5-5 5"/></svg><div class="lt"><p class="label">Code and evaluation</p><p class="url"><a href="https://github.com/demonjd2026-afk/lamplighter">github.com/demonjd2026-afk/lamplighter</a></p></div></div>
+</div>
+</section>
+<section id="next">
+<p class="kicker">Honest limits</p>
+<h2>What it can’t do yet, and what comes next</h2>
+<div class="cols">
+<div class="colbox">
+<h3>Limits today</h3>
+<ul>
+<li>Five classes of cause are handled; anything else is escalated.</li>
+<li>One fault at a time. Overlapping faults escalate.</li>
+<li>Detection needs traffic at the edge.</li>
+<li>A passing patch is “plausible”, not “correct”.</li>
+</ul>
+</div>
+<div class="colbox mint">
+<h3>Next</h3>
+<ul>
+<li>Adapters for Prometheus, Loki, OpenTelemetry and Kubernetes.</li>
+<li>Record and replay through Keploy.</li>
+<li>Synthetic probes for total outages.</li>
+<li>More cause classes, each with its own checks.</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="close">
+<img class="backdrop" src="deck/close.jpg" alt="The same night street with all four lamps lit and the green drone resting">
+<p class="pill ok">03:07 AM / fixed and proven in 20 s</p>
+<div class="spacer"></div>
+<p class="thanks">Thank you</p>
+<p class="lead">Lamplighter fixes what it can prove, and wakes you only when it can’t.</p>
+<div class="spacer"></div>
+<div class="closelinks">
+<div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.200-3 14.800 0 18"/></svg><div class="lt"><p class="label">Live demo</p><p class="url"><a href="https://lamplighter-11c2.onrender.com">lamplighter-11c2.onrender.com</a></p></div></div>
+<div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.500 7-5 5 5 5M15.500 7l5 5-5 5"/></svg><div class="lt"><p class="label">GitHub</p><p class="url"><a href="https://github.com/demonjd2026-afk/lamplighter">github.com/demonjd2026-afk/lamplighter</a></p></div></div>
+<div class="lk"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.6-3.800 3-5.600 6.500-5.600s5.900 1.800 6.500 5.600"/><circle cx="17.500" cy="9.500" r="2.600"/><path d="M17.800 14.500c2.200.3 3.500 1.700 3.900 4.300"/></svg><div class="lt"><p class="label">LinkedIn</p><p class="url"><a href="https://www.linkedin.com/in/jayanth-dolai-7b115213a/">linkedin.com/in/jayanth-dolai-7b115213a</a></p></div></div>
+</div>
+</section>
+</div>
+<div id="bar"><button id="prev" aria-label="Previous slide">Back</button><span id="count" aria-live="polite"></span><button id="next" aria-label="Next slide">Next</button><span>Arrow keys also work</span><a href="pitch-deck.pdf">PDF</a></div>
+<script>
+const slides=[...document.querySelectorAll("section")],stage=document.getElementById("stage");let at=0;
+function fit(){const s=Math.min(innerWidth/1920,(innerHeight-46)/1080);stage.style.transform="scale("+s+") translate(-50%,-50%)";stage.style.marginTop="-23px"}
+function show(n){at=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>s.classList.toggle("on",i===at));document.getElementById("count").textContent=(at+1)+" / "+slides.length;history.replaceState(null,"","#"+(at+1))}
+document.getElementById("prev").onclick=()=>show(at-1);document.getElementById("next").onclick=()=>show(at+1);
+addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key))show(at+1);if(["ArrowLeft","PageUp"].includes(e.key))show(at-1);if(e.key==="Home")show(0);if(e.key==="End")show(slides.length-1)});
+addEventListener("resize",fit);fit();show((parseInt(location.hash.slice(1))||1)-1);
+</script></body></html>
