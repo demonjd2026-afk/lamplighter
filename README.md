@@ -66,8 +66,9 @@ from that recording, because the machine used for capture has no graphics card.
 ## Changes since the final presentation
 
 The judges' feedback after the final on 20 December 2026 listed what to improve. This is what changed, point
-by point, and what is still open. The demo video and the pitch deck are unchanged: they show the project as
-it was presented.
+by point, and what is still open. The pitch deck and the case-file screenshot were updated on 21 December to
+match; the demo video is unchanged and shows the project as it was presented (it says 24 of 24, which was
+the evaluation at the time).
 
 | Feedback | What changed | Still open |
 |---|---|---|

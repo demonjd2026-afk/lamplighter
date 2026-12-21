@@ -221,15 +221,15 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <div class="arrow arr"></div>
 <div class="stepbox"><p class="n">Step 2</p><h3>Evidence</h3><p class="d">Collects failing requests, call paths, errors and recent changes.</p></div>
 <div class="arrow arr"></div>
-<div class="stepbox"><p class="n">Step 3</p><h3>Diagnose</h3><p class="d">Tests each cause. Every required check must pass.</p></div>
+<div class="stepbox"><p class="n">Step 3</p><h3>Diagnose</h3><p class="d">Tests each cause with coded checks. A model can name a suspect.</p></div>
 <div class="arrow arr"></div>
-<div class="stepbox"><p class="n">Step 4</p><h3>Rehearse</h3><p class="d">Replays real traffic against the fix in a sandbox.</p></div>
+<div class="stepbox"><p class="n">Step 4</p><h3>Rehearse</h3><p class="d">Replays real traffic against the fix in an isolated sandbox.</p></div>
 <div class="arrow arr"></div>
 <div class="stepbox"><p class="n">Step 5</p><h3>Act</h3><p class="d">Rolls back, reverts or restarts, under a coded policy.</p></div>
 <div class="arrow arr"></div>
-<div class="stepbox"><p class="n">Step 6</p><h3>Prove</h3><p class="d">Watches live traffic, or undoes the action.</p></div>
+<div class="stepbox"><p class="n">Step 6</p><h3>Prove</h3><p class="d">Watches live traffic, or undoes its own change.</p></div>
 </div>
-<div class="escalate"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.500 20h19z"/><path d="M12 10v4.500M12 17.300v.2"/></svg><p>No cause passes its checks, the fix fails rehearsal, or policy says no: it stops and hands a human the evidence.</p></div>
+<div class="escalate"><svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.500 20h19z"/><path d="M12 10v4.500M12 17.300v.2"/></svg><p>No cause is proven, the fix fails rehearsal, someone changed the service, or policy says no: it stops and hands a human the evidence.</p></div>
 <div class="chips">
 <div class="chip"><p class="cv">3 s</p><p class="ck">to notice the broken release</p></div>
 <div class="chip"><p class="cv">20 s</p><p class="ck">until the fix is proven on live traffic</p></div>
@@ -254,20 +254,21 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <p class="kicker">Architecture</p>
 <h2>A deterministic engine, with the model at the edge</h2>
 <p>Telemetry flows in. Coded checks detect, collect evidence, diagnose and decide.</p>
-<p>Actions pass through a fixed catalogue, a policy and a sandbox. Every step lands in a hash-chained audit log.</p>
+<p>Actions pass through a fixed catalogue, a policy and an isolated sandbox. Every step lands in a hash-chained audit log.</p>
+<p>It reads Loki and acts on Kubernetes through connectors, tested so far against stand-ins for those APIs.</p>
 </div>
 <img class="arch" src="architecture.png" alt="Lamplighter architecture diagram: telemetry in, detection, evidence, diagnosis, policy, sandbox rehearsal, action, verification and postmortem">
 </div>
 </section>
 <section id="model" data-title="The AI model" class="alt">
 <p class="kicker">The AI model</p>
-<h2>The model writes. It never decides.</h2>
+<h2>The model can point. The experiment decides.</h2>
 <div class="pipe">
-<div class="pbox"><p class="pk">Model</p><p class="pv">Drafts the incident narrative and suggests a patch.</p></div>
+<div class="pbox"><p class="pk">Model</p><p class="pv">Names one suspect change when the rules are stuck. Drafts the narrative and a patch.</p></div>
 <div class="arrow amber arr"></div>
 <div class="pbox filter"><p class="pk">Evidence filter</p><p class="pv">Keeps a sentence only if it cites real evidence and its numbers match.</p></div>
 <div class="arrow arr"></div>
-<div class="pbox filter"><p class="pk">Sandbox</p><p class="pv">Replays the patch. A pass means “plausible”, for human review. Never deployed.</p></div>
+<div class="pbox filter"><p class="pk">Sandbox</p><p class="pv">Proves or refutes the suspect by experiment. A patch runs isolated and is never deployed.</p></div>
 </div>
 <div class="verdicts">
 <div class="verdict"><p class="vk">Kept</p><p class="vq">“Inventory reported healthy with 0.0% errors across 119 calls, so it was ruled out as the source.”</p><p class="vw">Cites evidence E3 and E13, and both numbers appear there.</p></div>
@@ -278,16 +279,16 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <p class="kicker">Results</p>
 <h2>Measured, not claimed</h2>
 <div class="nums">
-<div class="num"><p class="big" data-count="24" data-tail="/24">24/24</p><p class="what">correct responses across 8 kinds of failure, 3 runs each</p></div>
-<div class="num"><p class="big" data-count="0">0</p><p class="what">wrong actions taken on production</p></div>
+<div class="num"><p class="big" data-count="27" data-tail="/30">27/30</p><p class="what">ideal responses across 10 kinds of failure, 3 runs each, with no model</p></div>
+<div class="num"><p class="big" data-count="0">0</p><p class="what">wrong actions in those 30 runs; the other 3 were handed to a human</p></div>
 <div class="num"><p class="big" data-count="350" data-tail="/350">350/350</p><p class="what">planted fabrications dropped by the filter on model output</p></div>
-<div class="num"><p class="big" data-count="0.96" data-dec="2">0.96</p><p class="what">faithfulness of live model narratives, scored with DeepEval</p></div>
+<div class="num"><p class="big" data-count="0.99" data-dec="2">0.99</p><p class="what">faithfulness of live model narratives, scored by a second model</p></div>
 </div>
 <div class="versus">
-<div class="vrow"><p class="vl">Lamplighter</p><div class="vt"><div class="vf"></div></div><p class="vn">24 of 24 correct</p></div>
-<div class="vrow"><p class="vl">Naive “undo the last change”</p><div class="vt"><div class="vf half"></div></div><p class="vn">12 of 24 correct</p></div>
+<div class="vrow"><p class="vl">Lamplighter</p><div class="vt"><div class="vf" style="width:90%"></div></div><p class="vn">27 of 30 ideal</p></div>
+<div class="vrow"><p class="vl">Naive “undo the last change”</p><div class="vt"><div class="vf half"></div></div><p class="vn">15 of 30 ideal</p></div>
 </div>
-<p class="source">Source: docs/EVALUATION.md and docs/MODEL_EVALUATION.md in the repository. Known limit: the filter misses a false claim with no number in it (0 of 20 caught).</p>
+<p class="source">Source: docs/EVALUATION.md and docs/MODEL_EVALUATION.md in the repository. With the model on, it found the cause of those 3 hand-overs in 2 of 3 live runs. Known limit: the filter misses a false claim with no number in it (0 of 20 caught).</p>
 </section>
 <section id="demo" data-title="See it run" class="alt">
 <p class="kicker">See it run</p>
@@ -311,17 +312,17 @@ p { font-size:28px; line-height:1.4; margin:0; color:#C4CCEC; }
 <ul>
 <li>Five classes of cause are handled; anything else is escalated.</li>
 <li>One fault at a time. Overlapping faults escalate.</li>
-<li>Detection needs traffic at the edge.</li>
-<li>A passing patch is “plausible”, not “correct”.</li>
+<li>Loki and Kubernetes connectors are not yet run on a live cluster.</li>
+<li>Model nominations are measured on one model, six runs.</li>
 </ul>
 </div>
 <div class="colbox mint">
 <h3>Next</h3>
 <ul>
-<li>Adapters for Prometheus, Loki, OpenTelemetry and Kubernetes.</li>
+<li>Run the connectors against a live cluster.</li>
+<li>More nomination runs, more models, a judge from another vendor.</li>
 <li>Record and replay through Keploy.</li>
 <li>Synthetic probes for total outages.</li>
-<li>More cause classes, each with its own checks.</li>
 </ul>
 </div>
 </div>
