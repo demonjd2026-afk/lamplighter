@@ -59,7 +59,8 @@ function headline(status, incident) {
   let title = "Every lamp is lit", mood = "calm";
   const fresh = incident && (!incident.closed_at || status.now - incident.closed_at < 25);
   if (fresh) {
-    const data = incident.data, root = (data.diagnosis || {}).root, where = root ? root.service : incident.service, outcome = data.outcome || {};
+    const data = incident.data, root = (data.diagnosis || {}).root, outcome = data.outcome || {};
+    const where = (data.plan && data.plan.service) || (root ? root.service : incident.service);
     mood = "work";
     if (incident.state === "DETECTED") { title = "The street is dimming. Finding out why"; mood = "alarm"; }
     else if (incident.state === "AWAITING_APPROVAL") title = "Ready to " + describePlan(data.plan) + ". Waiting for your go-ahead";
@@ -201,7 +202,9 @@ async function decide(incident, decision) {
 
 function renderDetail(incident, now) {
   const data = incident.data, diagnosis = data.diagnosis || { hypotheses: [] }, outcome = data.outcome || {};
-  const accepted = diagnosis.hypotheses.find((hyp) => hyp.id === diagnosis.accepted);
+  const nomination = data.nomination, nominated = data.plan_source === "model" && nomination && nomination.hypothesis;
+  // when the plan in force came from a model nomination, that is the cause on show; the rules' own pick moves to "others"
+  const accepted = nominated ? nomination.hypothesis : diagnosis.hypotheses.find((hyp) => hyp.id === diagnosis.accepted);
   const others = diagnosis.hypotheses.filter((hyp) => hyp !== accepted);
   const bundle = data.bundle || {}, evidence = bundle.items || [], root = diagnosis.root, alert = data.alert || {};
   const burn = evidence.find((item) => item.kind === "slo_burn"), pre = data.preflight, plan = data.plan;
@@ -227,22 +230,26 @@ function renderDetail(incident, now) {
       ["Promise", alert.slo ? (alert.slo.target * 100) + "% of requests served" : "-"],
       ["Error budget", alert.burn_short ? "burning " + Math.round(alert.burn_short) + " times too fast" : "-"]]));
 
-  const cause = panel("2. Root cause", accepted ? accepted.checks.filter((c) => c.passed).length + " of " + accepted.checks.length + " checks" : diagnosis.verdict || "working", accepted ? "good" : "live",
+  const cause = panel("2. Root cause", nominated ? "nominated by the model" : accepted ? accepted.checks.filter((c) => c.passed).length + " of " + accepted.checks.length + " checks" : diagnosis.verdict || "working", accepted ? "good" : "live",
     h("p", { class: "say" }, accepted ? sentence(accepted.summary) + "." : sentence(diagnosis.reason || "collecting evidence") + "."),
     root ? h("ol", { class: "path" }, root.path.map((name, index) => h("li", { class: index === root.path.length - 1 ? "end" : "" }, name))) : null,
-    rows([["Where it starts", root ? root.service : "-"], accepted ? ["Kind of cause", accepted.cause_class.replace(/_/g, " ")] : null,
-      accepted && accepted.change_id ? ["Linked change", accepted.change_id] : null]));
+    rows([["Where it starts", nominated ? accepted.component : root ? root.service : "-"], accepted ? ["Kind of cause", accepted.cause_class.replace(/_/g, " ")] : null,
+      accepted && accepted.change_id ? ["Linked change", accepted.change_id] : null,
+      nominated ? ["Found by", "a model nomination, then proven in a sandbox"] : accepted ? ["Found by", "the diagnosis rules"] : null]));
 
   const policy = data.policy;
   const decision = panel("3. Decision", policy ? (policy.verdict === "auto" ? "automatic" : policy.verdict === "approval" ? "needs approval" : "no action") : null, policy && policy.verdict === "deny" ? "bad" : "good",
     h("p", { class: "say" }, plan ? sentence(describePlan(plan)) + "." : "No automated action."),
     rows([["Allowed by", policy ? sentence(policy.reasons.join("; ")) : "-"],
-      ["Rehearsal", pre ? (pre.applicable === false ? "not possible for a restart" : pre.passed ? "passed" : "failed") : "-"],
-      plan && plan.inverse ? ["If it fails", "undo: " + (plan.inverse.kind === "deploy" ? "redeploy " + plan.inverse.release : "restore " + plan.inverse.value)] : null]),
+      ["Rehearsal", pre ? (pre.passed ? "passed" : "failed") : "-"],
+      pre && pre.isolation ? ["Sandbox", sentence(pre.isolation)] : null,
+      plan && plan.inverse ? ["If it fails", "undo: " + (plan.inverse.kind === "deploy" ? "redeploy " + plan.inverse.release : "restore " + plan.inverse.value) + ", unless someone has changed it since"] : null,
+      data.revert && data.revert.status === "SKIPPED" ? ["Undo", "skipped: a newer change was in place and was left untouched"] : null]),
     incident.state === "AWAITING_APPROVAL" ? h("p", { class: "actions" }, h("button", { class: "go", type: "button", onclick: () => decide(incident, "approved") }, "Approve"),
       h("button", { class: "no", type: "button", onclick: () => decide(incident, "rejected") }, "Reject")) : null);
 
-  const evidencePanel = panel("4. Checks behind the diagnosis", accepted ? "accepted" : null, "good",
+  const evidencePanel = panel("4. Checks behind the diagnosis", nominated ? "decided by experiment" : accepted ? "accepted" : null, "good",
+    nominated ? h("p", { class: "quiet" }, "The rules could not settle on this cause, so some of their checks fail here. The model nominated it and the sandbox experiment under Proof decided.") : null,
     accepted ? checks(accepted) : h("p", { class: "quiet" }, "No single cause has passed all its checks yet."),
     others.length ? drawer("others", others.length + " other " + (others.length === 1 ? "cause" : "causes") + " considered", ...others.map((hyp) =>
       h("div", { class: "other" }, h("b", {}, sentence(hyp.summary)), h("span", { class: "chip" + (hyp.accepted ? " live" : "") }, hyp.accepted ? "also passes" : "ruled out"), checks(hyp)))) : null);
@@ -253,13 +260,16 @@ function renderDetail(incident, now) {
       meter("Failure reproduced in the broken state", pre.control.failing_reproduced, pre.control.failing_total, "bad"),
       pre.fix ? meter("Failing requests served with the fix", pre.fix.failing.passed, pre.fix.failing.total, "good") : null,
       pre.fix ? meter("Healthy requests answered identically", pre.fix.golden.passed, pre.fix.golden.total, "good") : null) : null,
-    pre && !pre.control ? h("p", { class: "quiet" }, sentence(pre.note || "")) : null,
+    pre && !pre.control && pre.fix ? h("div", {}, h("h4", {}, "Before restarting, on a fresh copy in a sandbox"),
+      meter("Failing requests served by a fresh copy", pre.fix.failing.passed, pre.fix.failing.total, "good"),
+      meter("Healthy requests answered identically", pre.fix.golden.passed, pre.fix.golden.total, "good")) : null,
+    pre && !pre.control ? h("p", { class: "quiet" }, sentence(pre.note || "") + ".") : null,
     live.length ? h("div", {}, h("h4", {}, "After acting, on live traffic"),
       h("ul", { class: "windows" }, live.map((check) => h("li", { class: check.healthy ? "ok" : "no" },
         h("time", {}, clock(check.checked_at)), check.window.bad + " bad of " + check.window.total + ", " + check.recurrence + " repeats")))) : null,
     !pre && !live.length ? h("p", { class: "quiet" }, "Nothing has been changed, so there is nothing to prove yet.") : null);
 
-  const EVENTS = { diagnosed: "diagnosed, plan made", approval_requested: "asked a human to approve", approved: "approved by a human", preflight_passed: "fix rehearsed in a sandbox",
+  const EVENTS = { diagnosed: "diagnosed, plan made", nominated: "rules had no plan; the model nominated a cause", undo_skipped: "undo skipped: a newer change was in place", approval_requested: "asked a human to approve", approved: "approved by a human", preflight_passed: "fix rehearsed in a sandbox",
     gate_passed: "still failing, plan still valid", action_done: "fix applied", proof_failed: "proof failed, undoing", closed: (closed || "closed").toLowerCase() };
   const log = panel("6. Activity log", null, "",
     h("ol", { class: "log" }, [[bundle.onset, "first customer request failed"], [incident.opened_at, "lamplighter noticed"]]
@@ -267,6 +277,16 @@ function renderDetail(incident, now) {
       .map(([ts, text]) => h("li", {}, h("time", {}, clock(ts)), h("span", {}, text)))));
 
   const extra = [];
+  if (nomination && nomination.status !== "no_candidates") {
+    const said = { nominated: "It nominated " + nomination.choice + ". That decides nothing by itself: the plan was built by code from that change's record and had to pass the sandbox experiment.",
+      abstained: "It nominated none of them, so the incident went to a human.",
+      unsupported: "Its pick was discarded: it could not tie it to that change's own evidence.",
+      error: "It did not give a usable answer, so the incident went to a human." }[nomination.status] || nomination.status;
+    extra.push(panel("Model nomination", nomination.status.replace("_", " "), nomination.status === "nominated" ? "live" : "",
+      h("p", { class: "say" }, "The rules had no plan, so the model was asked whether one of the recent changes (" + (nomination.candidates || []).join(", ") + ") is the cause."),
+      h("p", { class: "quiet" }, said),
+      (nomination.rationale || []).length ? h("ul", { class: "notes" }, nomination.rationale.map((item) => h("li", {}, item.text + " ", h("code", {}, item.evidence.join(" "))))) : null));
+  }
   if (data.fixforward) {
     const brief = data.fixforward, frame = brief.culprit.frame, patch = brief.patch;
     extra.push(panel("7. The line that broke", patch.status === "plausible" ? "patch suggested" : null, "live",

@@ -1,8 +1,9 @@
 """Telemetry access.
 
 `TelemetrySource` is the only interface the rest of the system uses. The
-JSON-lines adapter below reads the demo's files; a production deployment
-implements the same four methods over its own metrics, logs and change feed.
+JSON-lines adapter below reads the demo's files. `Composite` joins the real
+connectors (records from Loki, changes from Kubernetes, a catalogue file) into
+the same four methods; see lamplighter.connectors.
 """
 from __future__ import annotations
 
@@ -155,3 +156,40 @@ class JsonlTelemetry:
     def skipped_lines(self) -> int:
         with self._lock:
             return sum(t.skipped for t in self._tails.values()) + self._change_tail.skipped
+
+
+class CatalogFile:
+    """The service catalogue from a JSON file: {"services": {name: {deps, slo, managed, ...}}}."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = Path(path)
+
+    def catalog(self) -> dict:
+        try:
+            catalog = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {"services": {}}
+        return catalog if isinstance(catalog, dict) and isinstance(catalog.get("services"), dict) else {"services": {}}
+
+
+class Composite:
+    """A TelemetrySource assembled from separate systems: one for request and call records, one for the
+    change feed, one for the catalogue."""
+
+    def __init__(self, records, changes, catalog) -> None:  # type: ignore[no-untyped-def]
+        self._records, self._changes, self._catalog = records, changes, catalog
+
+    def requests(self, service: str, start: float, end: float) -> list[dict]:
+        return self._records.requests(service, start, end)
+
+    def calls(self, service: str, start: float, end: float) -> list[dict]:
+        return self._records.calls(service, start, end)
+
+    def changes(self, start: float, end: float) -> list[dict]:
+        return self._changes.changes(start, end)
+
+    def catalog(self) -> dict:
+        return self._catalog.catalog()
+
+    def skipped_lines(self) -> int:
+        return getattr(self._records, "skipped_lines", lambda: 0)()

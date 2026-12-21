@@ -4,8 +4,9 @@ Always (no model needed): locate the culprit change by intersecting the failing
 stack frame with the diff between the good and the bad release.
 
 Optionally: ask a model for a patch, then treat that patch as untrusted. It
-must pass a static screen, and it must pass replay in a sandbox (the requests
-that failed must now be served, and healthy traffic must be reproduced exactly).
+must pass a static screen, and it must pass replay in an ISOLATED sandbox (the
+requests that failed must now be served, and healthy traffic must be reproduced
+exactly). If the platform cannot isolate the sandbox, the patch is not run at all.
 A patch that passes is "plausible", not "correct": passing tests is weaker than
 being right, so it is written out for human review and never deployed here.
 """
@@ -113,6 +114,15 @@ def build(settings: Settings, plan: dict, signature: dict | None, cases: dict, a
     if client is None or not settings.llm_patch:
         return brief
     try:
+        isolation = actuator.state().get("sandbox_isolation") or {}
+    except Exception:  # noqa: BLE001 - not knowing is treated as "not isolated"
+        isolation = {"runs_patches": False, "description": "unknown"}
+    if not isolation.get("runs_patches", False):
+        brief["patch"] = {"status": "not_attempted",
+                          "reason": "this platform has no isolated sandbox, and model-written code is never run "
+                                    f"without one (sandbox isolation: {isolation.get('description', 'unknown')})"}
+        return brief
+    try:
         candidate = propose_patch(client, bad_source, good_source, (signature or {}).get("signature", ""), frame)
     except LLMError as exc:
         brief["patch"] = {"status": "not_attempted", "reason": str(exc)}
@@ -127,7 +137,8 @@ def build(settings: Settings, plan: dict, signature: dict | None, cases: dict, a
     try:
         sandbox = actuator.sandbox_create({service: bad}, {}, {filename: candidate})
         sandbox_id = sandbox["id"]
-        result = replay.run(sandbox["checkout_url"], cases, settings.noise_keys, settings.allowed_hosts)
+        result = replay.run(sandbox.get("url") or sandbox["checkout_url"], cases, settings.noise_keys,
+                            settings.allowed_hosts)
     except Exception as exc:  # noqa: BLE001 - a patch that cannot even start is simply rejected
         brief["patch"] = {"status": "rejected", "reason": f"could not be run in the sandbox: {exc.__class__.__name__}"}
         return brief
@@ -139,10 +150,12 @@ def build(settings: Settings, plan: dict, signature: dict | None, cases: dict, a
                 pass
     diff = "\n".join(difflib.unified_diff(bad_source.splitlines(), candidate.splitlines(),
                                           f"a/{filename}", f"b/{filename}", lineterm=""))
+    ran_in = sandbox.get("isolation") or isolation.get("description")
     if result["passed"]:
-        brief["patch"] = {"status": "plausible", "replay": result, "diff": diff,
+        brief["patch"] = {"status": "plausible", "replay": result, "diff": diff, "isolation": ran_in,
                           "reason": "passes replay in a sandbox; passing replay is not proof of correctness, "
                                     "so this needs human review before it is merged"}
     else:
-        brief["patch"] = {"status": "rejected", "reason": "does not pass replay", "replay": result}
+        brief["patch"] = {"status": "rejected", "reason": "does not pass replay", "replay": result,
+                          "isolation": ran_in}
     return brief

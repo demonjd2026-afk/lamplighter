@@ -81,3 +81,65 @@ def test_a_reply_cut_off_mid_sentence_keeps_its_complete_items():
     cut = "```json\n" + whole[:whole.rindex("cut off") + 4]
     row = model_eval.narrative_run(Scripted(cut), fixture)
     assert (row["parsed"], row["repaired"], row["kept"], row["removed"]) == (True, True, 2, 1)
+
+
+def test_the_judge_must_be_a_different_model_unless_self_grading_is_asked_for(monkeypatch):
+    from lamplighter.config import ConfigError
+    for name in ("LAMPLIGHTER_JUDGE_PROVIDER", "LAMPLIGHTER_JUDGE_MODEL", "LAMPLIGHTER_JUDGE_API_KEY",
+                 "LAMPLIGHTER_JUDGE_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    writer = ("anthropic", "writer-model")
+    with pytest.raises(ConfigError, match="second model"):
+        model_eval.judge_from_env(writer, allow_self=False)
+    client, who = model_eval.judge_from_env(writer, allow_self=True)
+    assert client is None and who == {"provider": "anthropic", "model": "writer-model", "independent": False}
+    monkeypatch.setenv("LAMPLIGHTER_JUDGE_PROVIDER", "anthropic")
+    monkeypatch.setenv("LAMPLIGHTER_JUDGE_MODEL", "writer-model")
+    monkeypatch.setenv("LAMPLIGHTER_JUDGE_API_KEY", "k" * 30)
+    with pytest.raises(ConfigError, match="same model"):
+        model_eval.judge_from_env(writer, allow_self=False)
+    monkeypatch.setenv("LAMPLIGHTER_JUDGE_MODEL", "judge-model")
+    client, who = model_eval.judge_from_env(writer, allow_self=False)
+    assert client is not None and who == {"provider": "anthropic", "model": "judge-model", "independent": True}
+
+
+def test_report_says_who_judged_and_labels_self_graded_scores():
+    fixtures = model_eval.load_fixtures()
+    row = model_eval.narrative_run(Scripted('{"narrative": [], "next_steps": []}'), fixtures[0])
+    base = {"date": "2026-01-01", "fixtures": len(fixtures), "guard": model_eval.guard_benchmark(fixtures)}
+    model = {"name": "writer-model", "provider": "anthropic", "runs": 1, "narratives": [row], "patches": []}
+    legacy = model_eval.render({**base, "model": {**model, "judge": True}})          # recorded before the split
+    assert "self-graded" in legacy and "same model that wrote" in legacy
+    independent = model_eval.render({**base, "model": {**model, "judge": {
+        "provider": "openai", "model": "judge-model", "independent": True}}})
+    assert "`judge-model` (openai), a different model" in independent and "self-graded" not in independent
+    assert "Not measured yet" in independent                                          # nominations: no claim without data
+    measured = model_eval.render({**base, "model": {**model, "judge": None, "nominations": [
+        {"scenario": "release_breaks_dependency", "nomination": "nominated", "experiment": "passed", "correct": True,
+         "wrong_actions": 0},
+        {"scenario": "external_after_deploy", "nomination": "nominated", "experiment": "refuted", "correct": True,
+         "wrong_actions": 0}]}})
+    assert "| `release_breaks_dependency` | 1 | 1/1 | 1 passed | 1/1 | 0 |" in measured
+    assert "| `external_after_deploy` | 1 | 1/1 | 1 refuted | 1/1 | 0 |" in measured
+
+
+def test_the_committed_model_report_is_what_the_code_renders_from_the_committed_results():
+    results = json.loads((model_eval.ROOT / "eval" / "model_results.json").read_text(encoding="utf-8"))
+    assert (model_eval.ROOT / "docs" / "MODEL_EVALUATION.md").read_text(encoding="utf-8") == model_eval.render(results)
+
+
+def test_a_rejected_key_stops_the_run_before_any_file_is_written(monkeypatch, capsys):
+    from lamplighter.llm import LLMError
+
+    class Rejected:
+        def complete(self, system, user, max_tokens=1500):
+            raise LLMError("model request failed: HTTP 401")
+
+    import demo.run_demo
+    monkeypatch.setattr(demo.run_demo, "model_from_env", lambda: Rejected())
+    monkeypatch.setenv("LAMPLIGHTER_LLM_MODEL", "m")
+    monkeypatch.setenv("LAMPLIGHTER_LLM_PROVIDER", "anthropic")
+    before = (model_eval.ROOT / "eval" / "model_results.json").read_bytes()
+    assert model_eval.main(["--runs", "1"]) == 2
+    assert "API key was rejected" in capsys.readouterr().out
+    assert (model_eval.ROOT / "eval" / "model_results.json").read_bytes() == before

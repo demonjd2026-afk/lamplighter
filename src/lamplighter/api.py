@@ -43,15 +43,30 @@ class ExternalAlert(BaseModel):
     source: str = Field(default="webhook", max_length=64, pattern=r"^[\w .:-]*$")
 
 
+class AlertmanagerAlert(BaseModel):
+    status: str = ""
+    labels: dict[str, str] = Field(default_factory=dict)
+
+
+class AlertmanagerBatch(BaseModel):
+    alerts: list[AlertmanagerAlert] = Field(default_factory=list)
+
+
+SERVICE_LABEL = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+
+
 def _summary(incident: dict) -> dict:
     data = incident["data"]
     diagnosis = data.get("diagnosis") or {}
     accepted = next((h for h in diagnosis.get("hypotheses", []) if h["id"] == diagnosis.get("accepted")), None)
+    if data.get("plan_source") == "model":      # the plan in force came from a nomination, not from the rules
+        accepted = (data.get("nomination") or {}).get("hypothesis") or accepted
     return {"id": incident["id"], "service": incident["service"], "state": incident["state"],
             "opened_at": incident["opened_at"], "closed_at": incident["closed_at"],
             "summary": accepted["summary"] if accepted else None,
             "reason": (data.get("outcome") or {}).get("reason"),
-            "plan": data.get("plan"), "plan_hash": data.get("plan_hash")}
+            "plan": data.get("plan"), "plan_hash": data.get("plan_hash"),
+            "plan_source": data.get("plan_source")}
 
 
 def _effective_tier(mode: str, tier: str) -> str:
@@ -196,6 +211,7 @@ def create_app(settings: Settings, store: Store, telemetry: TelemetrySource, orc
                   "records_per_s": round(sum(n["per_s"] for n in nodes.values()) + sum(e["calls"] for e in edges) / span, 0),
                   "policy": {kind: _effective_tier(policy.mode, rule.tier) for kind, rule in policy.rules.items()},
                   "max_actions_per_hour": policy.max_actions_per_hour, "environment": "demo shop" if demo else "production",
+                  "connectors": {"telemetry": settings.telemetry_backend, "platform": settings.platform},
                   "settling_s": round(settling(now), 0) if demo and not store.list_incidents(open_only=True) else 0}
         return {"now": now, "services": out, "topology": {"span_s": span, "services": nodes, "edges": edges},
                 "inputs": inputs,
@@ -254,6 +270,39 @@ def create_app(settings: Settings, store: Store, telemetry: TelemetrySource, orc
             raise HTTPException(422, "invalid alert body") from None
         opened = orchestrator.open_external(alert.service, alert.source)
         return {"ok": True, "incident": opened["id"] if opened else None}
+
+    @app.post("/v1/alerts/alertmanager")
+    async def alertmanager(request: Request) -> dict:
+        """Prometheus Alertmanager webhook receiver (payload version 4).
+
+        Alertmanager cannot sign a body, so it authenticates with a bearer token: set the receiver's
+        `http_config.authorization.credentials` to LAMPLIGHTER_WEBHOOK_SECRET. A firing alert opens an
+        incident for the service named by its `service` label, if that service has an SLO in the
+        catalogue. The alert only says "look here": the diagnosis is made from Lamplighter's own evidence."""
+        if not settings.webhook_secret:
+            raise HTTPException(503, "the alert webhook is disabled: no secret is configured")
+        supplied = request.headers.get("authorization", "")
+        if not hmac.compare_digest(supplied.encode(), f"Bearer {settings.webhook_secret}".encode()):
+            raise HTTPException(401, "bad credentials", headers={"WWW-Authenticate": "Bearer"})
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > 16 * MAX_WEBHOOK_BYTES:      # Alertmanager batches alerts; allow a larger body
+                raise HTTPException(413, "body too large")
+        try:
+            batch = AlertmanagerBatch.model_validate_json(raw)
+        except ValueError:
+            raise HTTPException(422, "invalid Alertmanager payload") from None
+        opened = []
+        for alert in batch.alerts[:50]:
+            service = alert.labels.get("service", "")
+            if alert.status != "firing" or not SERVICE_LABEL.match(service):
+                continue
+            name = re.sub(r"[^\w .:-]", "", alert.labels.get("alertname", ""))[:40]
+            incident = orchestrator.open_external(service, f"alertmanager:{name}")
+            if incident is not None:
+                opened.append(incident["id"])
+        return {"ok": True, "incidents": opened}
 
     if demo:
         @app.get("/v1/demo/scenarios", dependencies=[Depends(can_read)])

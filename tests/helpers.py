@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from demo.shop.controlplane import CATALOG
-from lamplighter.actions import TransientError
+from lamplighter.actions import _UNSET, Conflict, TransientError
 from lamplighter.config import LOOPBACK_HOSTS, Settings, Timing
 
 TIMING = Timing.demo()
@@ -115,6 +115,26 @@ def inventory_hang(tel: FakeTelemetry, start: float, end: float, release: str = 
         tel.call("checkout", "inventory", ts, error="timeout", status=0)
 
 
+def provider_crash(tel: FakeTelemetry, start: float, end: float, release: str = "v3") -> None:
+    """The new checkout release sends something the payment provider crashes on. Every error is raised
+    inside the provider, so the provider is what the evidence points at."""
+    error = {"type": "UpstreamError", "message": "payments http_5xx: status 500", "upstream": "payments",
+             "upstream_kind": "http_5xx"}
+    crash = {"type": "KeyError", "message": "'usd'", "upstream": None,
+             "stack": [{"file": "service.py", "line": 201, "func": "_route", "in_release": False}]}
+    for i, ts in enumerate(_ticks(start, end)):
+        cart = {"items": [{"sku": f"SKU-{i % 8 + 1}", "qty": 1}]}
+        tel.request("gateway", ts, status=502, req=cart, resp={"error": "upstream failure"},
+                    error={"type": "UpstreamError", "message": "checkout returned 502", "upstream": "checkout",
+                           "upstream_kind": "http_5xx"})
+        tel.call("gateway", "checkout", ts, error="http_5xx", status=502)
+        tel.request("checkout", ts, status=502, release=release, error=error)
+        tel.call("checkout", "inventory", ts)
+        tel.call("checkout", "payments", ts, error="http_5xx", status=500)
+        tel.request("inventory", ts, latency=8.0)
+        tel.request("payments", ts, status=500, latency=3.0, error=crash)
+
+
 class FakeActuator:
     """An in-memory control plane with the same idempotency contract as the real one."""
 
@@ -127,7 +147,8 @@ class FakeActuator:
         self.sandboxes = 0
 
     def state(self):
-        return {"releases": dict(self.releases), "config": copy.deepcopy(self.config)}
+        return {"releases": dict(self.releases), "config": copy.deepcopy(self.config),
+                "sandbox_isolation": {"mode": "fake", "isolated": True, "runs_patches": True, "description": "fake"}}
 
     def _once(self, key, effect, record):
         if key in self._seen:
@@ -140,10 +161,14 @@ class FakeActuator:
             raise TransientError("response lost after the change was applied")
         return self._seen[key]
 
-    def deploy(self, service, release, key):
+    def deploy(self, service, release, key, expect=_UNSET):
+        if key not in self._seen and expect is not _UNSET and self.releases.get(service) != expect:
+            raise Conflict(f"{service} is running {self.releases.get(service)}, not {expect}")
         return self._once(key, lambda: self.releases.__setitem__(service, release), ("deploy", service, release))
 
-    def set_config(self, service, key_name, value, key):
+    def set_config(self, service, key_name, value, key, expect=_UNSET):
+        if key not in self._seen and expect is not _UNSET and self.config[service].get(key_name) != expect:
+            raise Conflict(f"{key_name} is {self.config[service].get(key_name)}, not {expect}")
         return self._once(key, lambda: self.config[service].__setitem__(key_name, value),
                           ("set_config", service, key_name, value))
 
@@ -152,7 +177,7 @@ class FakeActuator:
 
     def sandbox_create(self, releases, config, override_files=None):
         self.sandboxes += 1
-        return {"id": f"sb{self.sandboxes}", "checkout_url": "http://127.0.0.1:9"}
+        return {"id": f"sb{self.sandboxes}", "url": "http://127.0.0.1:9", "isolation": "fake"}
 
     def sandbox_delete(self, sandbox_id):
         return None

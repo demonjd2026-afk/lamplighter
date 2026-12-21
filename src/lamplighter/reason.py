@@ -3,8 +3,14 @@
 A hypothesis is a claim "component X failed because of cause C". Each one carries
 named checks, every check cites evidence ids, and a hypothesis is accepted only
 when all of its required checks pass. Exactly one accepted hypothesis is a
-diagnosis; none or several means a human decides. There is no free-text
-reasoning step whose output can trigger an action.
+diagnosis; none or several means the rules cannot decide.
+
+When the rules cannot produce a plan, a language model may NOMINATE one of the
+recent changes as the cause (see `candidates` and `nominated`). A nomination is
+a pointer into change history, not an instruction: the plan is still built here,
+from that change's own record, and it only runs if a sandbox experiment then
+shows the failure reproduces with the change and disappears without it. There
+is no free-text reasoning step whose output can trigger an action.
 """
 from __future__ import annotations
 
@@ -221,3 +227,38 @@ def accepted_hypothesis(diagnosis: dict) -> dict | None:
     if diagnosis.get("verdict") != "accepted":
         return None
     return next(h for h in diagnosis["hypotheses"] if h["id"] == diagnosis["accepted"])
+
+
+# ---- model nominations ---------------------------------------------------------
+def candidates(bundle: Bundle, catalog: dict, timing: Timing) -> list[dict]:
+    """Recent changes a model may nominate as the cause when the rules have no plan.
+
+    These are hard limits, checked in code, that no nomination can get around: the change is a deploy or
+    a config change made by someone other than this system, it landed before the first failure and inside
+    the suspect window, nothing has superseded it, and it is on a service this platform manages."""
+    services = catalog.get("services", {})
+    out = []
+    for change in bundle.facts["changes"]:
+        meta = services.get(change.get("service"), {})
+        if change.get("actor") == AUTOMATION_ACTOR or change.get("kind") not in ("deploy", "config"):
+            continue
+        if not meta.get("managed") or not meta.get("has_releases" if change["kind"] == "deploy" else "has_config"):
+            continue
+        if not 0 <= change["lag_s"] <= timing.change_lag_s or _later_change(change, bundle.facts["changes"]):
+            continue
+        if change.get("from") is None or change.get("to") is None:
+            continue
+        out.append(change)
+    return out
+
+
+def nominated(change_id: str, bundle: Bundle, catalog: dict, timing: Timing) -> dict | None:
+    """The hypothesis and plan for a nominated change, or None when it is not a legitimate candidate.
+    The plan comes from the change record, exactly as for a rule-based diagnosis."""
+    change = next((c for c in candidates(bundle, catalog, timing) if c["id"] == change_id), None)
+    if change is None:
+        return None
+    build = _release_hypothesis if change["kind"] == "deploy" else _config_hypothesis
+    hyp = build(change, bundle, timing)
+    hyp.id = "M1"
+    return asdict(hyp)

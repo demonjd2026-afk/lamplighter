@@ -176,6 +176,13 @@ class Store:
                 return {"key": key, "status": "PENDING", "result": None}
             return {"key": key, "status": row["status"], "result": json.loads(row["result"]) if row["result"] else None}
 
+    def action_get(self, key: str) -> dict | None:
+        with self._lock:
+            row = self._db.execute("SELECT status, result FROM actions WHERE key=?", (key,)).fetchone()
+        if row is None:
+            return None
+        return {"key": key, "status": row["status"], "result": json.loads(row["result"]) if row["result"] else None}
+
     def action_finish(self, key: str, status: str, result: Any, now: float) -> None:
         with self._tx() as db:
             row = db.execute("SELECT incident_id, kind FROM actions WHERE key=?", (key,)).fetchone()

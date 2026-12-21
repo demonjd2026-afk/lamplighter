@@ -154,3 +154,22 @@ def test_hosted_demo_resets_only_after_the_newest_incident_has_been_closed_a_whi
     assert due_for_reset([closed], 150.0, {"a"}) is None                     # already put back
     assert due_for_reset([closed, {"id": "b", "closed_at": None}], 900.0, set()) is None   # never under an open incident
     assert due_for_reset([closed, {"id": "b", "closed_at": 300.0}], 350.0, {"a"}) == "b"
+
+
+def test_alertmanager_webhook_opens_an_incident_for_a_firing_alert(tmp_path):
+    client, store = make(tmp_path, webhook_secret=SECRET)
+    payload = {"version": "4", "status": "firing", "receiver": "lamplighter", "alerts": [
+        {"status": "resolved", "labels": {"alertname": "ErrorBudgetBurn", "service": "gateway"}},
+        {"status": "firing", "labels": {"alertname": "ErrorBudgetBurn", "service": "not-in-the-catalogue"}},
+        {"status": "firing", "labels": {"alertname": "Odd", "service": "../../etc"}},
+        {"status": "firing", "labels": {"alertname": "ErrorBudgetBurn", "service": "gateway", "severity": "page"}}]}
+    assert client.post("/v1/alerts/alertmanager", json=payload).status_code == 401
+    assert client.post("/v1/alerts/alertmanager", json=payload, headers=auth("wrong" * 8)).status_code == 401
+    ok = client.post("/v1/alerts/alertmanager", json=payload, headers=auth(SECRET))
+    assert ok.status_code == 200 and len(ok.json()["incidents"]) == 1            # only the firing, known service
+    incident = store.get_incident(ok.json()["incidents"][0])
+    assert incident["service"] == "gateway" and incident["data"]["alert"]["source"] == "alertmanager:ErrorBudgetBurn"
+    assert client.post("/v1/alerts/alertmanager", json=payload, headers=auth(SECRET)).json()["incidents"] == []
+    assert client.post("/v1/alerts/alertmanager", content=b"[1,2]", headers=auth(SECRET)).status_code == 422
+    closed, _ = make(tmp_path / "closed")
+    assert closed.post("/v1/alerts/alertmanager", json=payload, headers=auth(SECRET)).status_code == 503

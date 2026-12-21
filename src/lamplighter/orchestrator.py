@@ -4,6 +4,10 @@
          \\-> SELF_RESOLVED (it stopped on its own)        \\-> REVERTING -> ESCALATED
          \\-> ESCALATED (no safe, proven action: a human decides)
 
+When the rules end without a plan and a model is configured, the model may nominate one recent change
+as the cause before the incident is escalated. A nominated plan takes the same road as any other:
+policy, approval, sandbox experiment, hold, action, proof.
+
 Every state is persisted before the next step runs, each step is safe to run
 twice, and the worker can be killed at any point and resume where it stopped.
 """
@@ -19,13 +23,14 @@ from pathlib import Path
 from typing import Callable
 
 from . import fixforward, prove, replay, report
-from .actions import ActionError, Actuator, TransientError, execute, precondition
+from .actions import ActionError, Actuator, Conflict, TransientError, execute, precondition, undo_action, \
+    undo_precondition
 from .config import Settings, open_url
 from .detect import evaluate, slo_services, still_failing
 from .evidence import Bundle, collect
-from .llm import LLMClient, LLMError, narrate
+from .llm import LLMClient, LLMError, narrate, nominate
 from .policy import Policy
-from .reason import accepted_hypothesis, diagnose
+from .reason import accepted_hypothesis, candidates, diagnose, nominated
 from .store import Store, digest
 from .telemetry import TelemetrySource
 
@@ -126,17 +131,10 @@ class Orchestrator:
         failing = self._failing_now(incident, now)
         hypothesis = accepted_hypothesis(diagnosis)
         if hypothesis is not None and hypothesis["plan"] is not None:
-            data["plan"], data["plan_hash"] = hypothesis["plan"], digest(hypothesis["plan"])
-            decision = self.policy.decide(hypothesis["plan"], self.store, now)
-            data["policy"] = decision
-            if decision["verdict"] == "deny":
-                self._close(incident, "ESCALATED", "policy: " + "; ".join(decision["reasons"]), now)
-            elif decision["verdict"] == "approval":
-                self._move(incident, "AWAITING_APPROVAL", "approval_requested",
-                           {"plan": data["plan"], "plan_hash": data["plan_hash"]})
-                self._notify(incident, "approval needed")
-            else:
-                self._move(incident, "PREFLIGHT", "diagnosed", {"hypothesis": hypothesis["id"], "plan": data["plan"]})
+            data["plan_source"] = "rules"
+            self._adopt(incident, hypothesis["plan"], hypothesis["id"], now)
+            return
+        if failing and age >= self.timing.hold_s and self._nominate(incident, bundle, diagnosis, now):
             return
         if not failing and age >= self.timing.hold_s:
             self._close(incident, "SELF_RESOLVED", "the service recovered on its own before any action", now)
@@ -146,6 +144,59 @@ class Orchestrator:
             self._close(incident, "ESCALATED", "diagnosis inconclusive: " + diagnosis["reason"], now)
         else:
             self.store.save_data(incident, now)  # keep watching; evidence accumulates
+
+    def _adopt(self, incident: dict, plan: dict, hypothesis_id: str, now: float) -> None:
+        """Take a plan forward: record it, ask the policy, and move to approval, preflight or escalation."""
+        data = incident["data"]
+        source = data.get("plan_source", "rules")
+        data["plan"], data["plan_hash"] = plan, digest(plan)
+        decision = self.policy.decide(plan, self.store, now, source="model" if source == "model" else "rules")
+        data["policy"] = decision
+        if decision["verdict"] == "deny":
+            self._close(incident, "ESCALATED", "policy: " + "; ".join(decision["reasons"]), now)
+        elif decision["verdict"] == "approval":
+            self._move(incident, "AWAITING_APPROVAL", "approval_requested",
+                       {"plan": plan, "plan_hash": data["plan_hash"], "source": source})
+            self._notify(incident, "approval needed")
+        else:
+            self._move(incident, "PREFLIGHT", "diagnosed" if source == "rules" else "nominated",
+                       {"hypothesis": hypothesis_id, "plan": plan, "source": source})
+
+    def _nominate(self, incident: dict, bundle: Bundle, diagnosis: dict, now: float) -> bool:
+        """The rules have no plan. Ask the model, once per incident, whether one recent change is the cause.
+        Returns True when a nominated plan was adopted (the incident has moved on or been closed by policy)."""
+        data = incident["data"]
+        if self.llm is None or self.policy.model_diagnosis == "off" or "nomination" in data:
+            return False
+        catalog = self.telemetry.catalog()
+        offered = candidates(bundle, catalog, self.timing)
+        record: dict = {"at": now, "candidates": [c["id"] for c in offered], "status": "no_candidates"}
+        data["nomination"] = record
+        if not offered:
+            return False
+        try:
+            reply = nominate(self.llm, bundle, diagnosis, offered)
+        except LLMError as exc:
+            record.update(status="error", error=str(exc)[:200])
+            self.store.audit(incident["id"], "nomination", {"status": "error"})
+            return False
+        record.update(rationale=reply["rationale"], dropped_ungrounded=reply["dropped_ungrounded"])
+        if reply["choice"] is None:
+            # either the model chose none, or it chose one but could not tie it to that change's evidence
+            record["status"] = "abstained" if reply["raw_choice"] is None else "unsupported"
+            self.store.audit(incident["id"], "nomination", {"status": record["status"]})
+            return False
+        hypothesis = nominated(reply["choice"], bundle, catalog, self.timing)
+        if hypothesis is None or hypothesis["plan"] is None:
+            record["status"] = "unsupported"
+            self.store.audit(incident["id"], "nomination", {"status": "unsupported"})
+            return False
+        record.update(status="nominated", choice=reply["choice"], hypothesis=hypothesis)
+        self.store.audit(incident["id"], "nomination", {"status": "nominated", "change": reply["choice"],
+                                                        "plan": hypothesis["plan"]})
+        data["plan_source"] = "model"
+        self._adopt(incident, hypothesis["plan"], hypothesis["id"], now)
+        return True
 
     def _on_awaiting_approval(self, incident: dict, now: float) -> None:
         decision = self.store.approval(incident["id"])
@@ -188,7 +239,8 @@ class Orchestrator:
         if not ok:
             self._close(incident, "ESCALATED", "the plan is stale: " + detail, now)
             return
-        decision = self.policy.decide(data["plan"], self.store, now)
+        decision = self.policy.decide(data["plan"], self.store, now,
+                                      source="model" if data.get("plan_source") == "model" else "rules")
         if decision["verdict"] == "deny":
             self._close(incident, "ESCALATED", "policy: " + "; ".join(decision["reasons"]), now)
             return
@@ -204,6 +256,11 @@ class Orchestrator:
                 return
             try:
                 result = execute(self.actuator, data["plan"], key)  # idempotent by key: safe to repeat
+            except Conflict as exc:
+                self.store.action_finish(key, "FAILED", {"conflict": str(exc)[:300]}, self.clock())
+                self._close(incident, "ESCALATED", "the plan went stale at the last moment: the service was "
+                            "changed by someone else just before the action, so nothing was done", now)
+                return
             except ActionError as exc:
                 self.store.action_finish(key, "FAILED", {"error": str(exc)[:300]}, self.clock())
                 self._close(incident, "ESCALATED", f"the control plane refused the action: {str(exc)[:200]}", now)
@@ -231,7 +288,9 @@ class Orchestrator:
                 verify["streak"] = verify["streak"] + 1 if check["healthy"] else 0
                 verify["checks"] = (verify["checks"] + [check])[-20:]
         if verify["streak"] >= self.timing.verify_checks:
-            self._close(incident, "RESOLVED", "service restored and proven on live traffic", now)
+            how = (" (cause nominated by a model, proven by a sandbox experiment)"
+                   if data.get("plan_source") == "model" else "")
+            self._close(incident, "RESOLVED", "service restored and proven on live traffic" + how, now)
         elif now - action["ts"] > self.timing.verify_timeout_s:
             if data["plan"].get("inverse"):
                 self._move(incident, "REVERTING", "proof_failed", {"checks": verify["checks"][-3:]})
@@ -243,10 +302,29 @@ class Orchestrator:
     def _on_reverting(self, incident: dict, now: float) -> None:
         data = incident["data"]
         key = f"{incident['id']}:{data['plan_hash'][:16]}:undo"
-        record = self.store.action_begin(key, incident["id"], "undo:" + data["plan"]["kind"], data["plan"]["inverse"], now)
+        undo = undo_action(data["plan"])
+        record = self.store.action_get(key)
+        if record is None:
+            # Before the first attempt only: the undo may put back nothing but this incident's own change.
+            # If a person has deployed or changed the value since, their change is newer and it stays.
+            ok, detail = undo_precondition(self.actuator, data["plan"])
+            if not ok:
+                data["revert"] = {"key": key, "status": "SKIPPED", "detail": detail}
+                self.store.audit(incident["id"], "undo_skipped", {"detail": detail})
+                self._close(incident, "ESCALATED", "the action did not restore the service and was NOT undone: "
+                            + detail + "; a newer change is in place and was left untouched", now)
+                return
+        record = self.store.action_begin(key, incident["id"], "undo:" + data["plan"]["kind"], undo, now)
         if record["status"] == "PENDING":
             try:
-                result = execute(self.actuator, data["plan"]["inverse"], key)
+                result = execute(self.actuator, undo, key)  # compare-and-set on the platform: closes the race
+            except Conflict as exc:
+                self.store.action_finish(key, "FAILED", {"conflict": str(exc)[:300]}, self.clock())
+                data["revert"] = {"key": key, "status": "SKIPPED", "detail": str(exc)[:300]}
+                self._close(incident, "ESCALATED", "the action did not restore the service and was NOT undone: "
+                            "the service was changed again before the undo; that newer change was left untouched",
+                            now)
+                return
             except ActionError as exc:
                 result = {"ok": False, "error": str(exc)[:300]}
             self.store.action_finish(key, "DONE" if result.get("ok") else "FAILED", result, self.clock())

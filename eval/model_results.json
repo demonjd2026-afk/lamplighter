@@ -1,5 +1,5 @@
 {
- "date": "2026-11-24",
+ "date": "2026-12-21",
  "fixtures": 5,
  "guard": {
   "faithful": {
@@ -249,6 +249,7 @@
     "status": "plausible",
     "reason": "passes replay in a sandbox; passing replay is not proof of correctness, so this needs human review before it is merged"
    }
-  ]
+  ],
+  "recorded": "2026-11-24"
  }
 }

@@ -1,6 +1,10 @@
 # Demo policy: reversible, rehearsable actions run on their own; nothing else does.
 mode = "auto"
 max_actions_per_hour = 6
+# When the rules cannot find a fix, a model may nominate a recent change as the cause. In the demo a
+# nominated plan runs on its own once the sandbox experiment has proven it; use "approval" to keep a
+# person in the loop (the default when this line is absent), or "off".
+model_diagnosis = "auto"
 
 [actions.rollback_release]
 tier = "auto"

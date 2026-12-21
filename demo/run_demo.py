@@ -6,7 +6,8 @@
     python -m demo.run_demo --mode propose        # wait for a human to approve each plan
     python -m demo.run_demo --hold                # keep everything running afterwards
 
-Optional model (narrative, and a sandbox-verified patch suggestion with --patch):
+Optional model (cause nominations when the rules have no plan, the narrative, and with --patch a patch
+suggestion that is only run in an isolated sandbox):
     export LAMPLIGHTER_LLM_PROVIDER=anthropic LAMPLIGHTER_LLM_MODEL=<model id> LAMPLIGHTER_LLM_API_KEY=<key>
 """
 from __future__ import annotations
@@ -41,6 +42,10 @@ CARDS = {
     "dependency_stuck": ("Hang a dependency after a harmless deploy", "Deploys a harmless checkout release, then inventory stops answering.",
                          "Restart inventory, leave the deploy alone"),
     "process_crash": ("Kill a service", "The checkout process is killed.", "Restart checkout"),
+    "release_breaks_dependency": ("Ship a release the provider chokes on",
+                                  "Deploys checkout v3, which sends the payment provider a currency code it crashes on. "
+                                  "Every error is raised inside the provider.",
+                                  "Model on: nominate the deploy, prove it in a sandbox, roll back. Model off: hand it to a human"),
     "external_dependency": ("Take the payment provider down", "The third-party payments service starts returning errors.",
                             "No action: hand it to a human"),
     "transient_blip": ("Cause a four-second blip", "Inventory hangs for four seconds, then recovers by itself.",

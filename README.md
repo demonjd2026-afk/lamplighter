@@ -23,8 +23,8 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
   <a href="https://lamplighter-11c2.onrender.com"><img alt="Live demo on Render" src="https://img.shields.io/badge/live%20demo-Render-46E3B7"></a>
   <a href="https://youtu.be/LVmSNv-wg_0"><img alt="Demo video on YouTube" src="https://img.shields.io/badge/demo%20video-YouTube-FF0000?logo=youtube&logoColor=white"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
-  <img alt="104 tests, plus 3 end-to-end" src="https://img.shields.io/badge/tests-104%20%2B%203%20end--to--end-2f9e44">
-  <a href="docs/EVALUATION.md"><img alt="Evaluation: 24 of 24 correct, 0 wrong actions" src="https://img.shields.io/badge/evaluation-24%2F24%20correct%2C%200%20wrong%20actions-1f6b4a"></a>
+  <img alt="165 tests, plus 6 end-to-end" src="https://img.shields.io/badge/tests-165%20%2B%206%20end--to--end-2f9e44">
+  <a href="docs/EVALUATION.md"><img alt="Evaluation: 30 of 30 as designed, 27 of 30 ideal, 0 wrong actions" src="https://img.shields.io/badge/evaluation-30%2F30%20as%20designed%2C%200%20wrong%20actions-1f6b4a"></a>
   <a href="docs/MODEL_EVALUATION.md"><img alt="Model evaluation with DeepEval" src="https://img.shields.io/badge/model%20evaluation-DeepEval-7048e8"></a>
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-f08c00"></a>
 </p>
@@ -35,6 +35,7 @@ Automation track, problem statement **B3: The AI on-call engineer**.
 ## Contents
 
 - [Demo](#demo)
+- [Changes since the final presentation](#changes-since-the-final-presentation)
 - [At a glance](#at-a-glance)
 - [The problem](#the-problem)
 - [What it does](#what-it-does)
@@ -62,19 +63,35 @@ The video shows one real session of the demo shop, recorded with `claude-haiku-5
 timings, model notes and patch on screen are what that run produced. The dashboard was rendered frame by frame
 from that recording, because the machine used for capture has no graphics card.
 
+## Changes since the final presentation
+
+The judges' feedback after the final on 20 December 2026 listed what to improve. This is what changed, point
+by point, and what is still open. The demo video and the pitch deck are unchanged: they show the project as
+it was presented.
+
+| Feedback | What changed | Still open |
+|---|---|---|
+| Auto-undo can overwrite a newer human change | An undo now runs only if the service is still exactly as the action left it, and every write, undo included, is compare-and-set on the platform. If someone deployed in between, nothing is undone and the incident says so. | |
+| "Rehearses every fix" skipped restarts | A restart is now rehearsed too: a fresh copy of the same release and configuration must serve the failing requests, or the restart is refused. | The rehearsal shows a restart can help, not that the fault will stay away. |
+| The same model writes and grades its own eval | The faithfulness judge must be a different model (`LAMPLIGHTER_JUDGE_*`). Self-grading needs an explicit flag and is labelled. | The published narrative scores predate this and are now labelled self-graded. They need a re-run with a second model. |
+| AI-written patches run on the host with no isolation | Sandboxes run in bubblewrap namespaces or a container: no network, read-only filesystem, empty environment, no capabilities. Without either, a model patch is not run at all. | On macOS without Docker, and on the free hosting tier, there is no isolation, so patches are refused there. |
+| AI only writes summaries; diagnosis is all rules | When the rules have no plan, the model may nominate one recent change as the cause. Code builds the plan and a sandbox experiment must prove it. A new scenario shows a case the rules get wrong and this path gets right. | Tested with a scripted stand-in for the model. How well a real model nominates is not measured yet. |
+| Synthetic demo shop only; no real monitoring or Kubernetes connectors | Connectors for Grafana Loki (records), Kubernetes (actions, change feed, rehearsal namespace) and Prometheus Alertmanager (alerts). | Tested against local stand-ins for those APIs. Not yet run against a live cluster. |
+
 ## At a glance
 
 | | |
 |---|---|
 | **What it does** | Detects an SLO breach, diagnoses the root cause, rehearses the fix in a sandbox, applies it, and proves it on live traffic |
-| **When it will not act** | No hypothesis passes all its checks, the fix fails rehearsal, policy does not allow it, or the system has already recovered. Then it escalates with the evidence |
-| **Actions it can take** | Roll back a release, revert a config value, restart a service. A fixed catalogue, under a policy enforced in code |
-| **Role of the AI model** | Optional. Writes the incident narrative and suggests a patch. It cannot create a fact or trigger an action |
-| **Guard on the model** | Only sentences that cite real evidence with matching numbers survive; a patch is screened and replayed in a sandbox, never deployed |
-| **Measured** | 24 of 24 correct responses over 8 fault scenarios, 0 wrong actions; 350 of 350 planted fabrications dropped; model narratives scored with DeepEval |
-| **Self-checks** | 104 fast tests, 3 end-to-end tests against real processes, a threat model with a test behind each control |
-| **Stack** | Python 3.11+, FastAPI, SQLite; three.js dashboard; the demo shop is standard-library Python |
-| **Needs to run** | Python only. No account, API key or container |
+| **When it will not act** | No cause can be established, the fix fails rehearsal, policy does not allow it, the service changed under it, or the system has already recovered. Then it escalates with the evidence |
+| **Actions it can take** | Roll back a release, revert a config value, restart a service. A fixed catalogue, under a policy enforced in code. Each is rehearsed first, and each write is compare-and-set |
+| **Role of the AI model** | Optional. When the rules have no plan it may nominate one recent change as the cause; it writes the incident narrative; it can suggest a patch. It cannot create a fact, supply a parameter or run anything outside an isolated sandbox |
+| **Guard on the model** | A nomination is only an id from a list the code offers, and must be proven by a sandbox experiment. Only sentences that cite real evidence with matching numbers survive. A patch is screened and replayed in an isolated sandbox, never deployed |
+| **Works with** | The bundled demo shop; Grafana Loki, Kubernetes and Prometheus Alertmanager through connectors that are tested against stand-ins for those APIs, not yet against a live cluster |
+| **Measured** | 10 fault scenarios x 3 runs, no model: 30 of 30 handled as designed, 27 of 30 with the ideal response, 0 wrong actions; 350 of 350 planted fabrications dropped |
+| **Self-checks** | 165 fast tests, 6 end-to-end tests against real processes, a threat model with a test behind each control |
+| **Stack** | Python 3.11+, FastAPI, SQLite; three.js dashboard; the demo shop and the connectors are standard-library Python |
+| **Needs to run** | Python only. No account, API key or container (bubblewrap or Docker adds sandbox isolation when present) |
 | **Try it** | [Live demo](https://lamplighter-11c2.onrender.com), or one command locally |
 
 ## The problem
@@ -87,7 +104,8 @@ act on it. An automated responder is only useful if it can be trusted, which mea
 point at evidence, every action has to be rehearsed first, and "I don't know" has to be an allowed answer.
 
 Lamplighter is built around that constraint. Decisions are made by coded checks over collected evidence. The
-model is kept to writing, and what it writes is filtered.
+model writes, and what it writes is filtered. Where the coded checks run out it may point at a suspect, and
+then an experiment decides, not the model.
 
 ## What it does
 
@@ -97,27 +115,42 @@ For teams that run services and carry a pager. When the edge starts failing its 
 |---|---|
 | **1. Detects** | Multi-window error-budget burn. Server errors and slow requests count; client errors never page. |
 | **2. Collects evidence** | By code: onset, per-service health against a baseline, call edges, error signatures, change events, and the failure path from the edge to its origin. |
-| **3. Diagnoses** | Explicit hypotheses. Each has named checks that cite evidence; one is accepted only if all its required checks pass. |
-| **4. Rehearses the fix** | In a sandbox: the failing requests must reproduce the failure in a copy of the current state, and be served in a copy with the fix, while healthy recorded traffic comes back identical. |
-| **5. Acts** | Through a fixed catalogue (roll back a release, revert a config value, restart a service), under a policy enforced in code, with an idempotency key. |
-| **6. Proves it** | On live traffic, or undoes the action and escalates. |
+| **3. Diagnoses** | Explicit hypotheses. Each has named checks that cite evidence; one is accepted only if all its required checks pass. If that yields no plan and a model is on, the model may nominate one recent change. |
+| **4. Rehearses the fix** | In an isolated sandbox: the failing requests must reproduce the failure in a copy of the current state, and be served in a copy with the fix, while healthy recorded traffic comes back identical. For a restart, a fresh copy of the same release must serve them. |
+| **5. Acts** | Through a fixed catalogue (roll back a release, revert a config value, restart a service), under a policy enforced in code, with an idempotency key, and only if the service is still in the state the plan saw. |
+| **6. Proves it** | On live traffic, or undoes its own change and escalates. If a person has changed the service since, their change is left alone. |
 | **7. Writes the postmortem** | Including which line of which release broke and the diff that introduced it. |
 
-A language model is optional. It can write a narrative (filtered so that only sentences citing real
-evidence with matching numbers survive) and suggest a code patch (screened, replayed in a sandbox, written
-to a file, never deployed). It cannot create a fact or trigger an action. Everything above runs without it.
+A language model is optional, and everything above runs without it. With one configured it can:
+
+- **Nominate a cause when the rules have no plan.** It picks one change from a list the code offers, or none.
+  Code builds the plan from that change's record, policy decides whether a person must approve it
+  (the default), and it runs only if the sandbox experiment shows the failure reproduces with the change and
+  disappears without it. A wrong pick costs one experiment and changes nothing.
+- **Write the narrative**, filtered so that only sentences citing real evidence with matching numbers survive.
+- **Suggest a code patch**: screened, replayed in an isolated sandbox, written to a file, never deployed.
 
 ## Results
 
 `python -m eval.run_eval --runs 3` starts a fresh copy of the demo shop for every run, injects one real
 fault, and scores the response against ground truth. Full table and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
-| | Lamplighter | Naive responder (blame the latest change, else restart) |
+| | Lamplighter, no model | Naive responder (blame the latest change, else restart) |
 |---|---|---|
-| Correct response over 24 runs (8 fault scenarios x 3) | 24/24 | 12/24 |
+| Handled as designed over 30 runs (10 fault scenarios x 3) | 30/30 | |
+| Ideal response | 27/30 | 15/30 |
 | Wrong actions taken | 0 | not executed, decision only |
 | Median time to detect (resolved incidents) | about 2 s after the first failed request | |
-| Median customer-visible impact (resolved incidents) | 8.9 s | |
+| Median customer-visible impact (resolved incidents) | 9.0 s | |
+
+The three runs that were handled as designed but not ideally are one scenario, `release_breaks_dependency`:
+a release sends the payment provider something it crashes on, every error is raised inside the provider,
+and the rules blame the provider and hand the incident to a human. Nothing wrong is done, but the right
+answer was a rollback. That is the case the model nomination exists for. With a scripted stand-in for the
+model the end-to-end test rolls the release back after the experiment proves it, and in the mirror-image
+scenario (`external_after_deploy`, an innocent deploy followed by a real provider outage) the experiment
+refutes the nomination and nothing is changed. Those tests show the mechanism. A real model's choices on
+these scenarios have not been measured yet: `python -m eval.model_eval --nomination-runs 3`.
 
 These numbers come from the demo's timing profile, where windows are scaled down to seconds, on one small
 system whose scenarios were written alongside the rules. They show the system does what it is designed to
@@ -129,13 +162,14 @@ that stands between the model and the postmortem was given 419 labelled sentence
 incidents: it dropped 350 of 350 fabrications of the kinds it is built for (changed numbers, invented or
 missing citations, numbers borrowed from other evidence, malformed items) and kept 69 of 69 faithful ones.
 It does not catch a false claim that has no number and cites a real evidence id (0 of 20), which is why
-model text never feeds a decision.
+model prose never feeds a decision.
 
-With `claude-haiku-5-5` writing 15 narratives over the same five incidents: 15 of 15 replies were usable
-(one was malformed JSON and was recovered item by item), 146 sentences were produced and the filter removed
-4, and every narrative named the diagnosed component. DeepEval's faithfulness metric, judged by the same
-model, averaged 0.96 before the filter and 0.95 after, so on this model the filter removes little and the
-judge sees no measurable difference. In 3 of 3 runs the model's patch for the broken release passed the
+With `claude-haiku-5-5` writing 15 narratives over the same five incidents (recorded 24 November 2026): 15 of
+15 replies were usable (one was malformed JSON and was recovered item by item), 146 sentences were produced
+and the filter removed 4, and every narrative named the diagnosed component. DeepEval's faithfulness metric
+averaged 0.96 before the filter and 0.95 after, but **that score is self-graded**: the judge was the same
+model that wrote the narratives. The evaluation now refuses that unless asked, and an independent score
+needs a re-run with a second model. In 3 of 3 runs the model's patch for the broken release passed the
 sandbox replay; such a patch is marked plausible and left for human review.
 
 The scenario the naive responder always gets wrong is the instructive one: a dependency hangs eight seconds
@@ -151,7 +185,13 @@ Module by module, with the state machine and the sources behind the design: [doc
 ## How it stays safe
 
 - No policy file means propose-only. Unknown actions are denied. There is an hourly rate limit and a kill-switch file.
-- A plan is bound to the state it was made against; if a human already changed things, it does not run.
+- A plan is bound to the state it was made against; if a human already changed things, it does not run. The
+  same holds for the undo: it only puts back what the action changed. Both are enforced by compare-and-set
+  on the platform, not only by a check beforehand.
+- Every action is rehearsed in a sandbox first, restarts included.
+- A model nomination can lead only to a rollback or a config revert, only after the experiment proves it,
+  and by default only after a person approves.
+- Model-written code runs only in an isolated sandbox, or not at all.
 - Nothing happens before a hold period, and nothing happens if the service has recovered by itself.
 - Every state change and action is in a SQLite store with a hash-chained audit log (`lamplighter audit`).
 - Telemetry and model output are treated as untrusted input throughout.
@@ -174,7 +214,7 @@ Then run it:
 ```bash
 python -m demo.run_demo                          # interactive: break things from the dashboard
 python -m demo.run_demo --tour                   # scripted: bad release, bad config, hung dependency
-python -m demo.run_demo --scenario bad_release   # one scenario (see eval/scenarios.py for all eight)
+python -m demo.run_demo --scenario bad_release   # one scenario (see eval/scenarios.py for all ten)
 python -m demo.run_demo --mode propose           # wait for a human to approve each plan in the dashboard
 ```
 
@@ -184,8 +224,8 @@ says what a correct response is. Watch the street react, then read the incident 
 their routes exist only in the demo; `lamplighter run` does not have them.
 
 ```bash
-pytest                 # 104 fast tests (105 with the evals extra installed)
-pytest --e2e           # plus 3 end-to-end tests against real processes (about 3 minutes)
+pytest                 # 165 fast tests (166 with the evals extra; 2 isolation tests skip without bwrap or Docker)
+pytest --e2e           # plus 6 end-to-end tests against real processes (about 4 minutes)
 python -m eval.run_eval --runs 3   # the evaluation above (about 25 minutes)
 python -m eval.model_eval          # the guard benchmark: offline, no key, a few seconds
 ```
@@ -197,15 +237,23 @@ export LAMPLIGHTER_LLM_PROVIDER=anthropic        # or: openai (any OpenAI-compat
 export LAMPLIGHTER_LLM_MODEL=<model id from your provider>
 export LAMPLIGHTER_LLM_API_KEY=<your key>
 python -m demo.run_demo --scenario bad_release --patch
+python -m demo.run_demo --scenario release_breaks_dependency   # the model nominates, the sandbox proves
 
 pip install -e ".[evals]"                                 # DeepEval, only needed for --judge
-python -m eval.model_eval --runs 3 --judge --patch-runs 3   # score the model; rewrites docs/MODEL_EVALUATION.md
+export LAMPLIGHTER_JUDGE_PROVIDER=openai                  # the judge must be a different model from the writer
+export LAMPLIGHTER_JUDGE_MODEL=<another model id>
+export LAMPLIGHTER_JUDGE_API_KEY=<its key>
+python -m eval.model_eval --runs 3 --judge --patch-runs 3 --nomination-runs 3   # rewrites docs/MODEL_EVALUATION.md
 ```
 
-To run it as a service against your own telemetry and control plane, see `.env.example` and
-`lamplighter run`. That needs a `TelemetrySource` and an `Actuator` for your stack
-([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#adapting-it-to-a-real-system)); the demo shop is the only
-system it has been run against.
+Sandbox isolation is picked automatically: bubblewrap on Linux if installed (`apt install bubblewrap`), else
+Docker or podman if the `python:3.12-alpine` image is present, else none. With none, everything still runs
+except model patches, which are refused. The case file shows which was used.
+
+To run it as a service against a real stack, see `.env.example` and `lamplighter run`. There are connectors
+for Grafana Loki, Kubernetes and Prometheus Alertmanager
+([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#connecting-it-to-a-real-system)). They are tested against local
+stand-ins for those APIs; the demo shop is still the only system Lamplighter has actually been run against.
 
 ## Run it online
 
@@ -248,17 +296,19 @@ diagnosis, the proof, an activity log, the line that broke and, when a model is 
 
 | What | Command | Result |
 |---|---|---|
-| Unit and security tests | `pytest` | 104 pass |
-| End-to-end, real processes | `pytest --e2e` | 3 pass |
-| Fault scenarios with ground truth | `python -m eval.run_eval --runs 3` | 24 of 24 correct, 0 wrong actions ([docs/EVALUATION.md](docs/EVALUATION.md)) |
+| Unit, security and connector tests | `pytest` | 165 pass |
+| End-to-end, real processes | `pytest --e2e` | 6 pass |
+| Fault scenarios with ground truth, no model | `python -m eval.run_eval --runs 3` | 30 of 30 as designed, 27 of 30 ideal, 0 wrong actions ([docs/EVALUATION.md](docs/EVALUATION.md)) |
 | Guard on model output | `python -m eval.model_eval` | 350 of 350 fabrications dropped, 69 of 69 faithful sentences kept ([docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md)) |
-| Live model, with DeepEval | `python -m eval.model_eval --runs 3 --judge --patch-runs 3` | 15 of 15 narratives usable, faithfulness 0.96, 3 of 3 patches plausible |
+| Live model, with DeepEval | `python -m eval.model_eval --runs 3 --judge --patch-runs 3` | 15 of 15 narratives usable, 3 of 3 patches plausible; faithfulness 0.96 but self-graded (recorded before the judge was separated) |
+| Model nominations, live model | `python -m eval.model_eval --nomination-runs 3` | not measured yet |
 
 ## Project layout
 
 ```
 src/lamplighter/   the system (see docs/ARCHITECTURE.md for a module table)
-demo/shop/         the watched system: three services, a control plane, a traffic generator, three releases
+src/lamplighter/connectors/   Grafana Loki and Kubernetes
+demo/shop/         the watched system: three services, a control plane with isolated sandboxes, a traffic generator, four releases
 demo/run_demo.py   the demo runner
 render.yaml        one-click hosting of the live demo on Render
 eval/              fault scenarios with ground truth, the lab, both evaluation runners, fixtures and raw results
@@ -289,16 +339,24 @@ LICENSE            MIT
 - Five cause classes are handled. Anything else is diagnosed as far as the evidence goes and escalated.
 - One fault at a time; overlapping faults escalate.
 - Detection needs traffic at the edge; there are no synthetic probes yet.
-- The model-patch feature runs candidate code in a local subprocess. The static screen is a filter, not a sandbox.
+- The Loki, Kubernetes and Alertmanager connectors are tested against local stand-ins for those APIs and have
+  not been run against a live cluster.
+- How well a real model nominates causes has not been measured; only the limits around a nomination are tested.
+- The published faithfulness scores for model narratives are self-graded.
+- Sandbox isolation needs bubblewrap or a container engine. Without one, sandboxes are plain processes and
+  model patches are refused. Model patches are not supported on Kubernetes.
+- Without a model, a caller-side change that makes a dependency fail is blamed on the dependency and escalated.
 - A passing patch is "plausible", not "correct". It is for human review.
 - Single worker process; not highly available.
 
 ## What's next
 
-- Adapters for Prometheus, Loki or OpenTelemetry, and for Kubernetes and Argo as the actuator.
+- Run the connectors against a live cluster (kind or k3s with Loki), and fix what that turns up.
+- Measure model nominations with a real model, and re-score the narratives with an independent judge.
+- OpenTelemetry traces as a record source, and Argo Rollouts as an actuator.
 - Record and replay through Keploy, so dependencies are mocked from real traffic instead of run in the sandbox.
 - Synthetic probes, so a total outage with no edge traffic is still detected.
-- Container isolation for model patches, and opening them as pull requests.
+- Opening plausible model patches as pull requests.
 - More cause classes (resource exhaustion, bad feature flag, expired certificate), each with its own checks and scenarios.
 
 ## Hackathon submission

@@ -1,3 +1,4 @@
+import os
 import pytest
 
 from lamplighter.config import LOOPBACK_HOSTS, ConfigError, Settings, validate_url
@@ -27,6 +28,9 @@ def test_plain_http_is_refused_off_loopback_even_when_host_is_allowed():
 
 
 def test_settings_reject_weak_or_missing_secrets(monkeypatch, tmp_path):
+    for name in list(os.environ):      # the developer's own shell may have LAMPLIGHTER_* exported
+        if name.startswith("LAMPLIGHTER_"):
+            monkeypatch.delenv(name)
     monkeypatch.setenv("LAMPLIGHTER_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("LAMPLIGHTER_CONTROLPLANE_URL", "http://127.0.0.1:9000")
     monkeypatch.delenv("LAMPLIGHTER_CONTROLPLANE_TOKEN", raising=False)

@@ -52,13 +52,17 @@ def test_bad_release_is_rolled_back_proven_and_briefed(tmp_path):
         assert [(a["kind"], a["status"]) for a in actions] == [("rollback_release", "DONE")]
         brief = data["fixforward"]
         assert brief["culprit"]["in_changed_code"] and 'body["coupon"]' in brief["culprit"]["line_text"]
-        assert brief["patch"]["status"] == "plausible" and "+    coupon = body.get(\"coupon\")" in brief["patch"]["diff"]
+        isolated = lab.plane.runner.isolated
+        if isolated:
+            assert brief["patch"]["status"] == "plausible" and "+    coupon = body.get(\"coupon\")" in brief["patch"]["diff"]
+        else:   # no bubblewrap and no container engine on this host: the patch must not have been run at all
+            assert brief["patch"]["status"] == "not_attempted" and "isolated sandbox" in brief["patch"]["reason"]
         assert lab.plane.describe()["releases"]["checkout"] == "v1"          # the patch was NOT deployed
         narrative = data["narrative"]
         assert [s["text"] for s in narrative["narrative"]] == ["The release introduced a new error in checkout."]
         assert narrative["dropped_ungrounded"] == 2
         folder = tmp_path / "incidents" / incident["id"]
-        assert (folder / "postmortem.md").is_file() and (folder / "fix-forward.patch").is_file()
+        assert (folder / "postmortem.md").is_file() and (folder / "fix-forward.patch").is_file() == isolated
         assert lab.runtime.store.verify_audit()[0]
         time.sleep(6)
         after = [r for r in lab.gateway_records() if r["ts"] > incident["closed_at"]]
@@ -85,7 +89,13 @@ def test_wrong_and_hostile_patches_are_rejected_by_replay_and_screen(tmp_path):
         def status(patch):
             return fixforward.build(settings, plan, signature, cases, actuator, ScriptedModel(patch))["patch"]
 
-        assert status(GOOD_PATCH)["status"] == "plausible"
+        if not lab.plane.runner.isolated:
+            # no bubblewrap and no container engine here: model-written code must not run at all
+            refused = status(GOOD_PATCH)
+            assert refused["status"] == "not_attempted" and "isolated sandbox" in refused["reason"]
+            return
+        good = status(GOOD_PATCH)
+        assert good["status"] == "plausible" and good["isolation"] == lab.plane.runner.description
         overfit = status(OVERFIT_PATCH)
         assert overfit["status"] == "rejected" and overfit["replay"]["failing"]["passed"] == 1   # it "fixes" the error
         assert overfit["replay"]["golden"]["passed"] < overfit["replay"]["golden"]["total"]       # and changes prices
@@ -109,5 +119,84 @@ def test_lamplighter_crash_mid_incident_resumes_and_acts_exactly_once(tmp_path):
         assert lab.plane.describe()["config"]["checkout"]["payments.timeout_ms"] == 800
         changes = [json.loads(line) for line in (tmp_path / "changes.jsonl").read_text().splitlines()]
         assert [c["to"] for c in changes if c["actor"] == "lamplighter"] == [800]
+    finally:
+        lab.stop()
+
+
+class NominatingModel:
+    """A scripted stand-in for the model in the diagnosis path: it always points at the first candidate
+    change. That is the worst case for the safety argument, since it nominates innocent changes too."""
+
+    def __init__(self):
+        self.asked = 0
+
+    def complete(self, system, user, max_tokens=1500):
+        if "root-cause" not in system:
+            return json.dumps({"narrative": [], "next_steps": []})
+        self.asked += 1
+        candidate = json.loads(user[user.index("<evidence>") + 10:user.index("</evidence>")])["candidates"][0]
+        return json.dumps({"choice": candidate["id"], "rationale": [
+            {"text": "This change landed shortly before the first failure.", "evidence": [candidate["evidence"]]}]})
+
+
+def test_release_that_breaks_the_provider_escalates_without_a_model_and_is_rolled_back_with_one(tmp_path):
+    from eval.scenarios import BY_NAME
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "model").mkdir()
+    lab = Lab(tmp_path / "rules").start(warmup_s=12)
+    try:
+        BY_NAME["release_breaks_dependency"].inject(lab)
+        incident = lab.wait_closed(120)
+        assert incident["state"] == "ESCALATED" and not lab.runtime.store.actions_for(incident["id"])
+        assert "payments" in incident["data"]["outcome"]["reason"]        # the rules blame the provider
+        assert lab.plane.describe()["releases"]["checkout"] == "v3"       # and nothing was touched
+    finally:
+        lab.stop()
+    model = NominatingModel()
+    lab = Lab(tmp_path / "model", llm=model).start(warmup_s=12)
+    try:
+        started = BY_NAME["release_breaks_dependency"].inject(lab)
+        incident = lab.wait_closed(150)
+        data = incident["data"]
+        assert incident["state"] == "RESOLVED" and data["plan_source"] == "model" and model.asked == 1
+        assert data["nomination"]["status"] == "nominated"
+        assert data["preflight"]["reproduced"] and data["preflight"]["passed"]          # proven before acting
+        assert lab.plane.describe()["releases"]["checkout"] == "v1"
+        assert "## Model nomination" in (tmp_path / "model" / "incidents" / incident["id"] / "postmortem.md").read_text()
+        time.sleep(5)
+        after = [r for r in lab.gateway_records() if r["ts"] > incident["closed_at"]]
+        assert after and not [r for r in after if r["status"] >= 500]
+        assert lab.customer_impact(started)["impact_s"] < 30
+    finally:
+        lab.stop()
+
+
+def test_a_wrong_nomination_is_refuted_by_the_experiment_and_nothing_is_changed(tmp_path):
+    from eval.scenarios import BY_NAME
+    model = NominatingModel()
+    lab = Lab(tmp_path, llm=model).start(warmup_s=12)
+    try:
+        BY_NAME["external_after_deploy"].inject(lab)      # a harmless deploy, then the provider itself fails
+        incident = lab.wait_closed(150)
+        data = incident["data"]
+        assert model.asked == 1 and data["nomination"]["status"] == "nominated"        # it blamed the deploy
+        assert incident["state"] == "ESCALATED" and data["preflight"]["reproduced"] is False
+        assert not lab.runtime.store.actions_for(incident["id"])
+        assert lab.plane.describe()["releases"]["checkout"] == "v1_1"                  # the deploy was left alone
+    finally:
+        lab.stop()
+
+
+def test_a_restart_is_rehearsed_on_a_fresh_copy_before_it_happens(tmp_path):
+    from eval.scenarios import BY_NAME
+    lab = Lab(tmp_path).start(warmup_s=12)
+    try:
+        BY_NAME["process_crash"].inject(lab)
+        incident = lab.wait_closed(120)
+        preflight = incident["data"]["preflight"]
+        assert incident["state"] == "RESOLVED" and incident["data"]["plan"]["kind"] == "restart"
+        assert preflight["applicable"] and preflight["experiment"] == "fresh_instance" and preflight["passed"]
+        assert preflight["fix"]["failing"]["total"] > 0
+        assert preflight["fix"]["failing"]["passed"] == preflight["fix"]["failing"]["total"]
     finally:
         lab.stop()

@@ -115,6 +115,22 @@ class Settings:
     llm_patch: bool = False              # let the model propose a code patch (sandbox-verified)
     telemetry_retention_s: float = 7200.0  # how much telemetry the JSONL adapter keeps in memory
     notify_url: str = ""
+    # ---- connectors (see lamplighter.connectors) ----
+    telemetry_backend: str = "jsonl"     # jsonl (files under data_dir) | loki
+    platform: str = "controlplane"       # controlplane (the HTTP contract the demo shop implements) | kubernetes
+    catalog_file: Path | None = None     # service catalogue; required for loki and kubernetes
+    loki_url: str = ""
+    loki_selector: str = '{service="$service"}'
+    loki_token: str = field(default="", repr=False)
+    loki_tenant: str = ""
+    loki_release_label: str = "version"
+    k8s_api_url: str = ""
+    k8s_token_file: Path | None = None
+    k8s_ca_file: Path | None = None
+    k8s_namespace: str = ""
+    k8s_rehearsal_namespace: str = ""
+    k8s_rehearsal_url: str = ""
+    k8s_rollout_timeout_s: float = 300.0
     timing: Timing = field(default_factory=Timing)
 
     def with_timing(self, timing: Timing) -> "Settings":
@@ -126,9 +142,42 @@ class Settings:
         data_dir = Path(env.get("LAMPLIGHTER_DATA_DIR", "./data")).resolve()
         extra_hosts = frozenset(h.strip() for h in env.get("LAMPLIGHTER_ALLOWED_HOSTS", "").split(",") if h.strip())
         allowed = LOOPBACK_HOSTS | extra_hosts
+        backend = env.get("LAMPLIGHTER_TELEMETRY", "jsonl").lower()
+        if backend not in ("jsonl", "loki"):
+            raise ConfigError("LAMPLIGHTER_TELEMETRY must be jsonl or loki")
+        platform = env.get("LAMPLIGHTER_PLATFORM", "controlplane").lower()
+        if platform not in ("controlplane", "kubernetes"):
+            raise ConfigError("LAMPLIGHTER_PLATFORM must be controlplane or kubernetes")
+        catalog = env.get("LAMPLIGHTER_CATALOG_FILE")
+        if (backend == "loki" or platform == "kubernetes") and not catalog:
+            raise ConfigError("LAMPLIGHTER_CATALOG_FILE is required with the loki and kubernetes connectors")
         token = _secret("LAMPLIGHTER_CONTROLPLANE_TOKEN", 16)
-        if not token:
+        if platform == "controlplane" and not token:
             raise ConfigError("LAMPLIGHTER_CONTROLPLANE_TOKEN is required")
+        loki_url = env.get("LAMPLIGHTER_LOKI_URL", "")
+        if backend == "loki":
+            loki_url = validate_url(loki_url, allowed | {urlparse(loki_url).hostname or ""}, "LAMPLIGHTER_LOKI_URL")
+        k8s = {"api": "", "token": None, "ca": None, "namespace": "", "rehearsal_ns": "", "rehearsal_url": ""}
+        if platform == "kubernetes":
+            in_cluster = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+            k8s["api"] = env.get("LAMPLIGHTER_K8S_API_URL", "https://kubernetes.default.svc")
+            validate_url(k8s["api"], allowed | {urlparse(k8s["api"]).hostname or ""}, "LAMPLIGHTER_K8S_API_URL")
+            k8s["token"] = Path(env.get("LAMPLIGHTER_K8S_TOKEN_FILE", str(in_cluster / "token")))
+            ca = env.get("LAMPLIGHTER_K8S_CA_FILE", str(in_cluster / "ca.crt"))
+            k8s["ca"] = Path(ca) if Path(ca).is_file() else None
+            k8s["namespace"] = env.get("LAMPLIGHTER_K8S_NAMESPACE", "")
+            if not k8s["namespace"]:
+                raise ConfigError("LAMPLIGHTER_K8S_NAMESPACE is required with the kubernetes platform")
+            k8s["rehearsal_ns"] = env.get("LAMPLIGHTER_K8S_REHEARSAL_NAMESPACE", "")
+            k8s["rehearsal_url"] = env.get("LAMPLIGHTER_K8S_REHEARSAL_URL", "")
+            if bool(k8s["rehearsal_ns"]) != bool(k8s["rehearsal_url"]):
+                raise ConfigError("set LAMPLIGHTER_K8S_REHEARSAL_NAMESPACE and LAMPLIGHTER_K8S_REHEARSAL_URL together")
+            if k8s["rehearsal_url"]:
+                host = urlparse(k8s["rehearsal_url"]).hostname or ""
+                if host not in allowed:
+                    raise ConfigError("the host of LAMPLIGHTER_K8S_REHEARSAL_URL must be listed in "
+                                      "LAMPLIGHTER_ALLOWED_HOSTS: replays are sent there")
+                validate_url(k8s["rehearsal_url"], allowed, "LAMPLIGHTER_K8S_REHEARSAL_URL")
         provider = env.get("LAMPLIGHTER_LLM_PROVIDER", "").lower()
         if provider not in ("", "anthropic", "openai"):
             raise ConfigError("LAMPLIGHTER_LLM_PROVIDER must be anthropic, openai or empty")
@@ -158,8 +207,8 @@ class Settings:
         return Settings(
             data_dir=data_dir,
             db_path=Path(env.get("LAMPLIGHTER_DB", str(data_dir / "lamplighter.db"))).resolve(),
-            controlplane_url=validate_url(env.get("LAMPLIGHTER_CONTROLPLANE_URL", ""), allowed,
-                                          "LAMPLIGHTER_CONTROLPLANE_URL"),
+            controlplane_url=(validate_url(env.get("LAMPLIGHTER_CONTROLPLANE_URL", ""), allowed,
+                                           "LAMPLIGHTER_CONTROLPLANE_URL") if platform == "controlplane" else ""),
             controlplane_token=token,
             api_token=_secret("LAMPLIGHTER_API_TOKEN"),
             webhook_secret=_secret("LAMPLIGHTER_WEBHOOK_SECRET"),
@@ -173,5 +222,13 @@ class Settings:
             llm_api_version=env.get("LAMPLIGHTER_ANTHROPIC_VERSION", "2026-10-21"),
             llm_patch=_bool("LAMPLIGHTER_LLM_PATCH"),
             notify_url=notify,
+            telemetry_backend=backend, platform=platform,
+            catalog_file=Path(catalog).resolve() if catalog else None,
+            loki_url=loki_url, loki_selector=env.get("LAMPLIGHTER_LOKI_SELECTOR", '{service="$service"}'),
+            loki_token=env.get("LAMPLIGHTER_LOKI_TOKEN", ""), loki_tenant=env.get("LAMPLIGHTER_LOKI_TENANT", ""),
+            loki_release_label=env.get("LAMPLIGHTER_LOKI_RELEASE_LABEL", "version"),
+            k8s_api_url=k8s["api"], k8s_token_file=k8s["token"], k8s_ca_file=k8s["ca"],
+            k8s_namespace=k8s["namespace"], k8s_rehearsal_namespace=k8s["rehearsal_ns"],
+            k8s_rehearsal_url=k8s["rehearsal_url"],
             timing=Timing.demo() if profile == "demo" else Timing(),
         )

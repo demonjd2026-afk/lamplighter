@@ -29,6 +29,7 @@ from demo.shop.common import LOCAL, JsonFile, JsonlLog, now
 
 MAX_BODY = 64 * 1024
 PRICES = {f"SKU-{i}": 1500 + 725 * i for i in range(1, 9)}
+FX_RATES = {"USD": 1.0, "EUR": 0.92, "GBP": 0.79}   # the provider's table: upper-case ISO codes only
 STUCK_SECONDS = 3.0
 
 
@@ -96,8 +97,9 @@ class Deps:
             raise ClientError(f"unknown sku {sku}", 422)
         return int(body["price_cents"])
 
-    def authorize(self, amount_cents: int) -> dict:
-        _, body = self._call("payments", f"{self._ctx.payments_url}/authorize", {"amount_cents": amount_cents})
+    def authorize(self, amount_cents: int, **fields: Any) -> dict:
+        _, body = self._call("payments", f"{self._ctx.payments_url}/authorize",
+                             {"amount_cents": amount_cents, **fields})
         return body
 
 
@@ -219,6 +221,8 @@ def make_handler(ctx: Context) -> type[BaseHTTPRequestHandler]:
                 amount = body.get("amount_cents") if isinstance(body, dict) else None
                 if not isinstance(amount, int) or amount < 0:
                     raise ClientError("amount_cents must be a non-negative integer")
+                if "currency" in body:
+                    FX_RATES[body["currency"]]  # the provider's own bug: an unknown code is a crash, not a 4xx
                 time.sleep(0.03)
                 return 200, {"approved": True, "auth_id": uuid.uuid4().hex}
             raise ClientError("not found", 404)

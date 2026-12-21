@@ -20,6 +20,9 @@ class Scenario:
     action: str | None        # the correct automated action, or None when a human must decide
     final: tuple[str, ...]    # acceptable final incident states; ("NONE",) means no incident should open
     watch_s: float = 0.0      # for no-incident scenarios: how long to watch
+    # What the rule-based diagnosis alone is expected to do, when that differs from the ideal response
+    # above: a safe hand-over to a human (final state, no action). None means "the ideal response".
+    rules_only_final: tuple[str, ...] | None = None
 
 
 def _bad_release(lab: Lab) -> float:
@@ -49,6 +52,20 @@ def _process_crash(lab: Lab) -> float:
 
 
 def _external_dependency(lab: Lab) -> float:
+    started = time.time()
+    lab.plane.inject_fault("payments", "errors")
+    return started
+
+
+def _release_breaks_dependency(lab: Lab) -> float:
+    started = time.time()
+    lab.plane.deploy("checkout", "v3", actor="dave")   # v3 sends a currency code the payment provider crashes on
+    return started
+
+
+def _external_after_deploy(lab: Lab) -> float:
+    lab.plane.deploy("checkout", "v1_1", actor="erin")  # harmless deploy shortly before: a tempting suspect
+    time.sleep(8)
     started = time.time()
     lab.plane.inject_fault("payments", "errors")
     return started
@@ -89,6 +106,10 @@ SCENARIOS = [
              "checkout", "process_down", "restart", ("RESOLVED",)),
     Scenario("external_dependency", "A third-party provider fails", _external_dependency,
              "payments", "external_dependency", None, ("ESCALATED",)),
+    Scenario("release_breaks_dependency", "A release that makes the payment provider fail", _release_breaks_dependency,
+             "checkout", "bad_release", "rollback_release", ("RESOLVED",), rules_only_final=("ESCALATED",)),
+    Scenario("external_after_deploy", "A third-party provider fails just after an unrelated deploy",
+             _external_after_deploy, "payments", "external_dependency", None, ("ESCALATED",)),
     Scenario("restart_ineffective", "A hang that a restart does not clear", _restart_ineffective,
              "inventory", "service_degraded", "restart", ("ESCALATED",)),
     Scenario("transient_blip", "A four-second hang that clears by itself", _transient_blip,

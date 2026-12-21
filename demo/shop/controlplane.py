@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from demo.shop.common import LOCAL, JsonlLog, atomic_write_json, now
+from demo.shop.sandbox import IsolatedStack, Runner, clean_env, limit_resources
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RELEASES_ROOT = Path(__file__).resolve().parent / "releases"
@@ -47,6 +48,7 @@ CATALOG = {
     }
 }
 SERVICES = ("checkout", "inventory", "payments")
+UNSET = object()   # "no expectation" for compare-and-set
 MAX_SANDBOXES = 2
 SANDBOX_TTL_S = 120.0
 MAX_BODY = 256 * 1024
@@ -70,12 +72,17 @@ def wait_healthy(url: str, timeout_s: float = 20.0) -> bool:
     return False
 
 
+class StaleWrite(Exception):
+    """Compare-and-set failed: the current value is not the one the caller expected."""
+
+
 class Stack:
     """One running set of shop processes (the live stack or a sandbox)."""
 
-    def __init__(self, data_dir: Path, ports: dict[str, int]) -> None:
+    def __init__(self, data_dir: Path, ports: dict[str, int], limited: bool = False) -> None:
         self.data_dir = data_dir
         self.ports = ports
+        self.limited = limited      # sandbox copies get resource limits; the live shop does not
         self.procs: dict[str, subprocess.Popen] = {}
         self.release_dirs: dict[str, Path] = {}
 
@@ -96,11 +103,12 @@ class Stack:
             cmd += ["--release", release, "--release-dir", str(self.release_dirs["checkout"]),
                     "--config-file", str(self.config_file("checkout")),
                     "--inventory-url", self.url("inventory"), "--payments-url", self.url("payments")]
-        env = {**os.environ, "PYTHONPATH": str(PROJECT_ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
+        # an emptied environment: the shop never sees the API keys and tokens of the process that started it
         self.stderr_file(service).parent.mkdir(parents=True, exist_ok=True)
         with open(self.stderr_file(service), "ab") as errors:
-            self.procs[service] = subprocess.Popen(cmd, cwd=PROJECT_ROOT, env=env,
-                                                   stdout=subprocess.DEVNULL, stderr=errors)
+            self.procs[service] = subprocess.Popen(
+                cmd, cwd=PROJECT_ROOT, env=clean_env(), stdout=subprocess.DEVNULL, stderr=errors,
+                preexec_fn=limit_resources if self.limited and os.name == "posix" else None)
 
     def stderr_file(self, service: str) -> Path:
         return self.data_dir / "stderr" / f"{service}.log"
@@ -133,9 +141,12 @@ class Stack:
 
 
 class ControlPlane:
-    def __init__(self, data_dir: Path, base_port: int, token: str) -> None:
+    def __init__(self, data_dir: Path, base_port: int, token: str, isolation: str | None = None) -> None:
         if len(token) < 16:
             raise ValueError("control plane token must be at least 16 characters")
+        # how sandbox stacks are isolated: auto (best available), bwrap, container, or process (none)
+        self.runner = Runner(isolation or os.environ.get("SHOP_SANDBOX_ISOLATION", "auto"))
+        self.allow_unisolated_patches = os.environ.get("SHOP_ALLOW_UNISOLATED_PATCHES", "") == "1"
         self.data_dir = Path(data_dir)
         self.token = token
         self.base_port = base_port
@@ -144,7 +155,7 @@ class ControlPlane:
         self._lock = threading.RLock()
         self._state_file = self.data_dir / "controlplane" / "state.json"
         self._changes = JsonlLog(self.data_dir / "changes.jsonl")
-        self._sandboxes: dict[str, tuple[Stack, Path, float]] = {}
+        self._sandboxes: dict[str, tuple[Any, Path, float]] = {}
         self._server: ThreadingHTTPServer | None = None
         self.state: dict[str, Any] = {"releases": {"checkout": "v1"}, "config": {"checkout": dict(DEFAULT_CONFIG)},
                                       "idempotency": {}, "seq": 0}
@@ -216,7 +227,10 @@ class ControlPlane:
         return meta
 
     # ---- mutations (all idempotent by key) -------------------------------
-    def deploy(self, service: str, release: str, idempotency_key: str | None = None, actor: str = "human") -> dict:
+    def deploy(self, service: str, release: str, idempotency_key: str | None = None, actor: str = "human",
+               expect: Any = UNSET) -> dict:
+        """Deploy a release. With `expect`, only if that release is the one running now (compare-and-set,
+        decided under the same lock as the change, so nothing can land in between)."""
         with self._lock:
             if (done := self._idempotent(idempotency_key)) is not None:
                 return {**done, "deduplicated": True}
@@ -225,6 +239,8 @@ class ControlPlane:
                 raise ValueError(f"{service} has no release registry")
             new_dir = self._release_dir(service, release)
             old = self.state["releases"][service]
+            if expect is not UNSET and old != expect:
+                raise StaleWrite(f"{service} is running {old}, not {expect}")
             self.state["releases"][service] = release
             change = self._record_change("deploy", service, old, release, actor)
             self.live.stop(service)
@@ -234,7 +250,7 @@ class ControlPlane:
             return self._remember(idempotency_key, {"ok": healthy, "change": change})
 
     def set_config(self, service: str, key: str, value: Any, idempotency_key: str | None = None,
-                   actor: str = "human") -> dict:
+                   actor: str = "human", expect: Any = UNSET) -> dict:
         with self._lock:
             if (done := self._idempotent(idempotency_key)) is not None:
                 return {**done, "deduplicated": True}
@@ -245,6 +261,8 @@ class ControlPlane:
             if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
                 raise ValueError(f"{key} must be an integer from {low} to {high}")
             old = self.state["config"][service].get(key)
+            if expect is not UNSET and old != expect:
+                raise StaleWrite(f"{key} is {old}, not {expect}")
             self.state["config"][service][key] = value
             atomic_write_json(self.live.config_file(service), self.state["config"][service])
             change = self._record_change("config", service, old, value, actor, key=key)
@@ -301,6 +319,11 @@ class ControlPlane:
                 if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
                     raise ValueError(f"{key} out of range")
                 cfg[key] = value
+            if override_files and not self.runner.isolated and not self.allow_unisolated_patches:
+                # code that no person has reviewed only ever runs behind real isolation
+                raise PermissionError("patch rehearsal refused: this host has no isolated sandbox runner "
+                                      "(install bubblewrap, or docker/podman with the sandbox image)")
+            (self.data_dir / "controlplane").mkdir(parents=True, exist_ok=True)
             root = Path(tempfile.mkdtemp(prefix="sandbox-", dir=self.data_dir / "controlplane"))
             release_copy = root / "release"
             shutil.copytree(source, release_copy)
@@ -313,18 +336,25 @@ class ControlPlane:
                     shutil.rmtree(root, ignore_errors=True)
                     raise ValueError("override content too large")
                 target.write_text(content, encoding="utf-8")
-            stack = Stack(root, {name: free_port() for name in SERVICES})
-            stack.release_dirs["checkout"] = release_copy
-            atomic_write_json(stack.config_file("checkout"), cfg)
-            for service in ("inventory", "payments", "checkout"):
-                stack.spawn(service, f"sandbox:{release}")
-            if not all(wait_healthy(stack.url(service)) for service in SERVICES):
+            if self.runner.isolated:
+                stack: Any = IsolatedStack(self.runner, release_copy, release, cfg, root)
+                healthy = stack.start()
+            else:
+                stack = Stack(root, {name: free_port() for name in SERVICES}, limited=True)
+                stack.release_dirs["checkout"] = release_copy
+                atomic_write_json(stack.config_file("checkout"), cfg)
+                for service in ("inventory", "payments", "checkout"):
+                    stack.spawn(service, f"sandbox:{release}")
+                healthy = all(wait_healthy(stack.url(service)) for service in SERVICES)
+            if not healthy:
                 stack.stop_all()
                 shutil.rmtree(root, ignore_errors=True)
                 raise RuntimeError("sandbox did not become healthy")
             sandbox_id = uuid.uuid4().hex[:12]
             self._sandboxes[sandbox_id] = (stack, root, time.monotonic())
-            return {"id": sandbox_id, "checkout_url": stack.url("checkout"), "release": release, "config": cfg}
+            url = stack.url("checkout")
+            return {"id": sandbox_id, "url": url, "checkout_url": url, "release": release, "config": cfg,
+                    "isolation": self.runner.description, "isolated": self.runner.isolated}
 
     def sandbox_delete(self, sandbox_id: str) -> dict:
         with self._lock:
@@ -343,7 +373,10 @@ class ControlPlane:
         with self._lock:
             return {"releases": dict(self.state["releases"]), "config": json.loads(json.dumps(self.state["config"])),
                     "processes": {name: (proc.poll() is None) for name, proc in self.live.procs.items()},
-                    "urls": {name: self.live.url(name) for name in SERVICES}}
+                    "urls": {name: self.live.url(name) for name in SERVICES},
+                    "sandbox_isolation": {"mode": self.runner.mode, "isolated": self.runner.isolated,
+                                          "description": self.runner.description,
+                                          "runs_patches": self.runner.isolated or self.allow_unisolated_patches}}
 
     # ---- HTTP API ---------------------------------------------------------
     def serve(self) -> None:
@@ -377,6 +410,8 @@ class ControlPlane:
                     if not isinstance(body, dict):
                         raise ValueError("body must be a JSON object")
                     self._reply(200, self._dispatch(method, self.path, body))
+                except StaleWrite as exc:
+                    self._reply(409, {"error": str(exc)})
                 except PermissionError as exc:
                     self._reply(403, {"error": str(exc)})
                 except (ValueError, KeyError, TypeError) as exc:
@@ -390,9 +425,10 @@ class ControlPlane:
                 if method == "GET" and path == "/state":
                     return plane.describe()
                 if method == "POST" and path == "/deploy":
-                    return plane.deploy(body["service"], body["release"], key, actor)
+                    return plane.deploy(body["service"], body["release"], key, actor, body.get("expect", UNSET))
                 if method == "POST" and path == "/config":
-                    return plane.set_config(body["service"], body["key"], body["value"], key, actor)
+                    return plane.set_config(body["service"], body["key"], body["value"], key, actor,
+                                            body.get("expect", UNSET))
                 if method == "POST" and path == "/restart":
                     return plane.restart(body["service"], key, actor)
                 if method == "POST" and path == "/sandbox":
