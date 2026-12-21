@@ -73,9 +73,9 @@ it was presented.
 |---|---|---|
 | Auto-undo can overwrite a newer human change | An undo now runs only if the service is still exactly as the action left it, and every write, undo included, is compare-and-set on the platform. If someone deployed in between, nothing is undone and the incident says so. | |
 | "Rehearses every fix" skipped restarts | A restart is now rehearsed too: a fresh copy of the same release and configuration must serve the failing requests, or the restart is refused. | The rehearsal shows a restart can help, not that the fault will stay away. |
-| The same model writes and grades its own eval | The faithfulness judge must be a different model (`LAMPLIGHTER_JUDGE_*`). Self-grading needs an explicit flag and is labelled. | The published narrative scores predate this and are now labelled self-graded. They need a re-run with a second model. |
+| The same model writes and grades its own eval | The faithfulness judge must be a different model (`LAMPLIGHTER_JUDGE_*`). Self-grading needs an explicit flag and is labelled. | Re-scored on 21 December 2026 with `claude-sonnet-5-5` judging `claude-haiku-5-5`: faithfulness 0.99. Both models are from one vendor; a judge from another vendor would be a stronger check. |
 | AI-written patches run on the host with no isolation | Sandboxes run in bubblewrap namespaces or a container: no network, read-only filesystem, empty environment, no capabilities. Without either, a model patch is not run at all. | On macOS without Docker, and on the free hosting tier, there is no isolation, so patches are refused there. |
-| AI only writes summaries; diagnosis is all rules | When the rules have no plan, the model may nominate one recent change as the cause. Code builds the plan and a sandbox experiment must prove it. A new scenario shows a case the rules get wrong and this path gets right. | Tested with a scripted stand-in for the model. How well a real model nominates is not measured yet. |
+| AI only writes summaries; diagnosis is all rules | When the rules have no plan, the model may nominate one recent change as the cause. Code builds the plan and a sandbox experiment must prove it. A new scenario shows a case the rules get wrong and this path gets right. | Measured once with `claude-haiku-5-5`, 3 runs per scenario: it found the bad release in 2 of 3 runs and declined in the third; 0 wrong actions. A small sample on one model. |
 | Synthetic demo shop only; no real monitoring or Kubernetes connectors | Connectors for Grafana Loki (records), Kubernetes (actions, change feed, rehearsal namespace) and Prometheus Alertmanager (alerts). | Tested against local stand-ins for those APIs. Not yet run against a live cluster. |
 
 ## At a glance
@@ -149,8 +149,20 @@ and the rules blame the provider and hand the incident to a human. Nothing wrong
 answer was a rollback. That is the case the model nomination exists for. With a scripted stand-in for the
 model the end-to-end test rolls the release back after the experiment proves it, and in the mirror-image
 scenario (`external_after_deploy`, an innocent deploy followed by a real provider outage) the experiment
-refutes the nomination and nothing is changed. Those tests show the mechanism. A real model's choices on
-these scenarios have not been measured yet: `python -m eval.model_eval --nomination-runs 3`.
+refutes the nomination and nothing is changed.
+
+With a real model (`claude-haiku-5-5`, 21 December 2026, 3 live runs per scenario):
+
+| Scenario | Model nominated the deploy | Sandbox experiment | Correct outcome | Wrong actions |
+|---|---|---|---|---|
+| `release_breaks_dependency` (the deploy is guilty) | 2 of 3 | 2 passed | 2 of 3 | 0 |
+| `external_after_deploy` (the deploy is innocent) | 0 of 3 | not needed | 3 of 3 | 0 |
+
+In the run it missed, the model declined to nominate and the incident was escalated, which is what happens
+with no model at all. In one innocent-deploy run its reply was unusable, which is treated the same way. Six
+runs on one model is a small sample: it shows the path works with a real model and stayed safe, not how
+often it will be right. Because the model never blamed the innocent deploy, the case where the experiment
+refutes a real model's wrong nomination was not exercised here; that is covered only by the scripted test.
 
 These numbers come from the demo's timing profile, where windows are scaled down to seconds, on one small
 system whose scenarios were written alongside the rules. They show the system does what it is designed to
@@ -164,13 +176,12 @@ missing citations, numbers borrowed from other evidence, malformed items) and ke
 It does not catch a false claim that has no number and cites a real evidence id (0 of 20), which is why
 model prose never feeds a decision.
 
-With `claude-haiku-5-5` writing 15 narratives over the same five incidents (recorded 24 November 2026): 15 of
-15 replies were usable (one was malformed JSON and was recovered item by item), 146 sentences were produced
-and the filter removed 4, and every narrative named the diagnosed component. DeepEval's faithfulness metric
-averaged 0.96 before the filter and 0.95 after, but **that score is self-graded**: the judge was the same
-model that wrote the narratives. The evaluation now refuses that unless asked, and an independent score
-needs a re-run with a second model. In 3 of 3 runs the model's patch for the broken release passed the
-sandbox replay; such a patch is marked plausible and left for human review.
+With `claude-haiku-5-5` writing 15 narratives over the same five incidents (21 December 2026): 15 of 15
+replies were usable, 150 sentences were produced and the filter removed 4, and every narrative named the
+diagnosed component. DeepEval's faithfulness metric, judged by a different model (`claude-sonnet-5-5`),
+averaged 0.99 before the filter and 0.99 after, so on this model the filter removes little and the judge
+sees no measurable difference. In 3 of 3 runs (24 November 2026) the model's patch for the broken release
+passed the sandbox replay; such a patch is marked plausible and left for human review.
 
 The scenario the naive responder always gets wrong is the instructive one: a dependency hangs eight seconds
 after an unrelated deploy. Lamplighter rejects the deploy as a cause (the failures are not raised by that
@@ -300,8 +311,8 @@ diagnosis, the proof, an activity log, the line that broke and, when a model is 
 | End-to-end, real processes | `pytest --e2e` | 6 pass |
 | Fault scenarios with ground truth, no model | `python -m eval.run_eval --runs 3` | 30 of 30 as designed, 27 of 30 ideal, 0 wrong actions ([docs/EVALUATION.md](docs/EVALUATION.md)) |
 | Guard on model output | `python -m eval.model_eval` | 350 of 350 fabrications dropped, 69 of 69 faithful sentences kept ([docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md)) |
-| Live model, with DeepEval | `python -m eval.model_eval --runs 3 --judge --patch-runs 3` | 15 of 15 narratives usable, 3 of 3 patches plausible; faithfulness 0.96 but self-graded (recorded before the judge was separated) |
-| Model nominations, live model | `python -m eval.model_eval --nomination-runs 3` | not measured yet |
+| Live model, with DeepEval and an independent judge | `python -m eval.model_eval --runs 3 --judge` | 15 of 15 narratives usable, faithfulness 0.99; 3 of 3 patches plausible (24 Nov run) |
+| Model nominations, live model | `python -m eval.model_eval --nomination-runs 3` | bad release found in 2 of 3 runs; innocent deploy left alone in 3 of 3; 0 wrong actions |
 
 ## Project layout
 
@@ -341,8 +352,8 @@ LICENSE            MIT
 - Detection needs traffic at the edge; there are no synthetic probes yet.
 - The Loki, Kubernetes and Alertmanager connectors are tested against local stand-ins for those APIs and have
   not been run against a live cluster.
-- How well a real model nominates causes has not been measured; only the limits around a nomination are tested.
-- The published faithfulness scores for model narratives are self-graded.
+- Model nominations were measured on one model with three runs per scenario: it found the guilty release in 2 of 3. That is a small sample.
+- The faithfulness judge and the writer are different models from the same vendor.
 - Sandbox isolation needs bubblewrap or a container engine. Without one, sandboxes are plain processes and
   model patches are refused. Model patches are not supported on Kubernetes.
 - Without a model, a caller-side change that makes a dependency fail is blamed on the dependency and escalated.
@@ -352,7 +363,7 @@ LICENSE            MIT
 ## What's next
 
 - Run the connectors against a live cluster (kind or k3s with Loki), and fix what that turns up.
-- Measure model nominations with a real model, and re-score the narratives with an independent judge.
+- Measure model nominations on more runs and more models, and score narratives with a judge from another vendor.
 - OpenTelemetry traces as a record source, and Argo Rollouts as an actuator.
 - Record and replay through Keploy, so dependencies are mocked from real traffic instead of run in the sandbox.
 - Synthetic probes, so a total outage with no edge traffic is still detected.

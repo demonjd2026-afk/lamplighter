@@ -25,19 +25,19 @@ Sentences built from the recorded evidence, then corrupted in a known way. The f
 
 ## 2. Model narratives
 
-Model: `claude-haiku-5-5` (anthropic), recorded 2026-11-24. 15 narratives (3 per incident).
+Model: `claude-haiku-5-5` (anthropic), recorded 2026-12-21. 15 narratives (3 per incident).
 
-| Incident | Replies parsed | Sentences produced | Removed by the filter | Names the diagnosed component | Faithfulness before filter (self-graded) | Faithfulness after filter (self-graded) |
+| Incident | Replies parsed | Sentences produced | Removed by the filter | Names the diagnosed component | Faithfulness before filter | Faithfulness after filter |
 |---|---|---|---|---|---|---|
-| `bad_release` | 3/3 | 28 | 0 | 3/3 | 1.00 | 0.97 |
-| `bad_config` | 3/3 | 28 | 0 | 3/3 | 0.89 | 0.88 |
-| `dependency_stuck` | 3/3 | 30 | 1 | 3/3 | 1.00 | 0.97 |
-| `process_crash` | 3/3 | 30 | 2 | 3/3 | 1.00 | 0.95 |
-| `external_dependency` | 3/3 | 30 | 1 | 3/3 | 0.93 | 0.95 |
+| `bad_release` | 3/3 | 30 | 1 | 3/3 | 0.96 | 0.96 |
+| `bad_config` | 3/3 | 30 | 1 | 3/3 | 0.98 | 1.00 |
+| `dependency_stuck` | 3/3 | 30 | 1 | 3/3 | 1.00 | 1.00 |
+| `process_crash` | 3/3 | 30 | 1 | 3/3 | 1.00 | 1.00 |
+| `external_dependency` | 3/3 | 30 | 0 | 3/3 | 1.00 | 1.00 |
 
-**Totals:** 15/15 replies parsed (1 of them not valid JSON as written and recovered item by item); 146 sentences produced, 4 removed by the filter (3%); mean faithfulness 0.96 before the filter and 0.95 after (self-graded, see below).
+**Totals:** 15/15 replies parsed (0 of them not valid JSON as written and recovered item by item); 150 sentences produced, 4 removed by the filter (3%); mean faithfulness 0.99 before the filter and 0.99 after.
 
-Faithfulness is DeepEval's `FaithfulnessMetric`: the share of claims in the text that the evidence supports, from 0 to 1. **These scores are self-graded:** the judge was `claude-haiku-5-5`, the same model that wrote the narratives. A model grading its own work is a second reading, not a measurement. Re-run with `LAMPLIGHTER_JUDGE_*` set to a different model for an independent score.
+Faithfulness is DeepEval's `FaithfulnessMetric`: the share of claims in the text that the evidence supports, from 0 to 1. The judge is `claude-sonnet-5-5` (anthropic), a different model from the one that wrote the narratives.
 
 ## 3. Model patches
 
@@ -45,4 +45,11 @@ Faithfulness is DeepEval's `FaithfulnessMetric`: the share of claims in the text
 
 ## 4. Model nominations
 
-Not measured yet. When the rules cannot find a fix, the model may nominate one recent change as the cause; the plan is built by code and only runs if a sandbox experiment proves it. The mechanism is covered by unit and end-to-end tests with a scripted stand-in for the model, which show the plumbing works, not how well a real model chooses. To measure a real model, run `python -m eval.model_eval --nomination-runs 3`.
+6 live runs with the model on, on the two scenarios the rules cannot resolve. Scored on what was done.
+
+| Scenario | Runs | Model nominated a change | Experiment | Correct outcome | Wrong actions |
+|---|---|---|---|---|---|
+| `release_breaks_dependency` | 3 | 2/3 | 2 passed | 2/3 | 0 |
+| `external_after_deploy` | 3 | 0/3 | not run | 3/3 | 0 |
+
+`release_breaks_dependency`: correct is nominating the deploy, the experiment passing, and a rollback. `external_after_deploy`: correct is no action; the deploy is innocent, so either the model nominates nothing or the experiment refutes its nomination.

@@ -56,9 +56,10 @@ stops it, the test that checks the control, and what is not covered.
   provider, a replayed checkout is a real charge. That boundary is the operator's to build.
 - **The connectors against live systems.** They are tested against local stand-ins for the Loki and
   Kubernetes APIs only.
-- **How well a model nominates.** The limits around a nomination are tested; the quality of a real model's
-  choices is not measured yet. A model that nominates badly costs sandbox time during an outage, and with
-  `model_diagnosis = "auto"` a nomination the experiment happens to confirm runs without a person.
+- **How well a model nominates.** The limits around a nomination are tested; the quality of a model's
+  choices has been measured only on one model and six runs. A model that nominates badly costs sandbox time
+  during an outage, and with `model_diagnosis = "auto"` a nomination the experiment happens to confirm runs
+  without a person.
 - **Semantic truth of the narrative.** The grounding filter checks citations and numbers. A sentence that
   cites real evidence and misstates what it means can pass. That is why the section is labelled and why
   nothing in it is executed.

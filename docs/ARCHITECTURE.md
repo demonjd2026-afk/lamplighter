@@ -131,9 +131,10 @@ scenario `external_after_deploy` exists to show that: a harmless deploy is follo
 outage, the scripted stand-in used in the tests blames the deploy, the failure does not reproduce in the
 sandbox, and nothing is changed.
 
-What has and has not been measured: the mechanism is tested end to end with a scripted stand-in for the
-model. How well a real model chooses has not been measured yet; `python -m eval.model_eval
---nomination-runs 3` does that and writes the result to [MODEL_EVALUATION.md](MODEL_EVALUATION.md).
+What has been measured: the mechanism is tested end to end with a scripted stand-in for the model. With a
+real model (`claude-haiku-5-5`, 3 live runs per scenario) it nominated the guilty deploy in 2 of 3 runs and
+the experiment proved it both times, it never nominated the innocent deploy, and no wrong action was taken.
+That is a small sample on one model; the numbers are in [MODEL_EVALUATION.md](MODEL_EVALUATION.md).
 
 ## Reliability properties, and the tests that hold them
 
