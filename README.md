@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://youtu.be/LVmSNv-wg_0"><img src="docs/thumbnail.png" alt="Watch the Lamplighter demo on YouTube" width="820"></a>
+  <a href="https://youtu.be/LboGV5gW9nw"><img src="docs/thumbnail.png" alt="Watch the Lamplighter demo on YouTube" width="820"></a>
 </p>
 
 <h1 align="center">Lamplighter</h1>
@@ -10,7 +10,8 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
 
 <p align="center">
   <a href="https://lamplighter-11c2.onrender.com"><strong>Live demo</strong></a> ·
-  <a href="https://youtu.be/LVmSNv-wg_0"><strong>Demo video (2:26)</strong></a> ·
+  <a href="https://youtu.be/LboGV5gW9nw"><strong>Demo video (2:50)</strong></a> ·
+  <a href="https://youtu.be/LVmSNv-wg_0"><strong>Original demo (2:26)</strong></a> ·
   <a href="https://demonjd2026-afk.github.io/lamplighter/pitch-deck.html"><strong>Pitch deck</strong></a> ·
   <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="docs/EVALUATION.md"><strong>Evaluation</strong></a> ·
@@ -21,7 +22,7 @@ traffic that the fix worked. When it cannot prove something, it does not act: it
 
 <p align="center">
   <a href="https://lamplighter-11c2.onrender.com"><img alt="Live demo on Render" src="https://img.shields.io/badge/live%20demo-Render-46E3B7"></a>
-  <a href="https://youtu.be/LVmSNv-wg_0"><img alt="Demo video on YouTube" src="https://img.shields.io/badge/demo%20video-YouTube-FF0000?logo=youtube&logoColor=white"></a>
+  <a href="https://youtu.be/LboGV5gW9nw"><img alt="Demo video on YouTube" src="https://img.shields.io/badge/demo%20video-YouTube-FF0000?logo=youtube&logoColor=white"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
   <img alt="165 tests, plus 6 end-to-end" src="https://img.shields.io/badge/tests-165%20%2B%206%20end--to--end-2f9e44">
   <a href="docs/EVALUATION.md"><img alt="Evaluation: 30 of 30 as designed, 27 of 30 ideal, 0 wrong actions" src="https://img.shields.io/badge/evaluation-30%2F30%20as%20designed%2C%200%20wrong%20actions-1f6b4a"></a>
@@ -55,20 +56,26 @@ Automation track, problem statement **B3: The AI on-call engineer**.
 
 ## Demo
 
-**[▶ Watch on YouTube (2:26)](https://youtu.be/LVmSNv-wg_0)**: a broken release is detected, rolled back and proven fixed in 20 seconds;
-the case file shows the root cause, the checks and the proof; the model's patch and notes are shown with their
-guardrails; then a failure it cannot fix is handed to a human.
+**[▶ Watch on YouTube (2:50)](https://youtu.be/LboGV5gW9nw)**: a release that makes the payment provider crash is
+shipped; the rules alone would blame the provider, so a model nominates the deploy as the suspect, the sandbox
+proves it, and the release is rolled back and proven fixed in 35 seconds. The case file shows the root cause, the
+experiment and the patch left for review. Then a killed service is restarted only after the restart is rehearsed,
+and a third-party outage that cannot be fixed is handed to a human.
 
-The video shows one real session of the demo shop, recorded with `claude-haiku-5-5` switched on: the incidents,
-timings, model notes and patch on screen are what that run produced. The dashboard was rendered frame by frame
-from that recording, because the machine used for capture has no graphics card.
+The video shows one real session of the demo shop, recorded on 21 December 2026 with `claude-haiku-5-5` switched
+on and the sandboxes running in containers: the incidents, timings, model nomination, notes and patch on screen
+are what that run produced. The dashboard was rendered frame by frame from that recording, because the machine
+used for capture has no graphics card.
+
+**[Original demo from the final presentation (2:26)](https://youtu.be/LVmSNv-wg_0)**: the project as it was presented on
+20 December 2026, before the changes below. It says 24 of 24, which was the evaluation at the time.
 
 ## Changes since the final presentation
 
 The judges' feedback after the final on 20 December 2026 listed what to improve. This is what changed, point
 by point, and what is still open. The pitch deck and the case-file screenshot were updated on 21 December to
-match; the demo video is unchanged and shows the project as it was presented (it says 24 of 24, which was
-the evaluation at the time).
+match, and on 23 December a new demo video was recorded on the current build; the original is still linked
+in the [Demo](#demo) section.
 
 | Feedback | What changed | Still open |
 |---|---|---|
@@ -378,7 +385,8 @@ LICENSE            MIT
 | Hackathon | Homingo Hack Days, Edition 01 (organised as part of the Homingo family, powered by SurgeLabs) |
 | Track | Automation |
 | Problem statement | B3: The AI on-call engineer |
-| Demo video | https://youtu.be/LVmSNv-wg_0 |
+| Demo video (current build, 2:50) | https://youtu.be/LboGV5gW9nw |
+| Original demo (final presentation, 2:26) | https://youtu.be/LVmSNv-wg_0 |
 | Pitch deck | https://demonjd2026-afk.github.io/lamplighter/pitch-deck.html ([PDF](docs/pitch-deck.pdf)) |
 | Repository | https://github.com/demonjd2026-afk/lamplighter |
 | Live demo | https://lamplighter-11c2.onrender.com (free plan: allow a minute to wake) |
